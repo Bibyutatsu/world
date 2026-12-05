@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>World — Dynamic 3D Scenes</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230c1732' stroke='%23f3c26b' stroke-width='4'/%3E%3Cpath d='M32 10 L40 34 L32 54 L24 34 Z' fill='%23f3c26b'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <div id="canvas-root"></div>
+
+    <!-- Top HUD Bar -->
+    <header class="hud-top">
+      <div class="hud-group glass">
+        <label class="hud-label" for="scene-select">Scene</label>
+        <select id="scene-select" class="hud-select" aria-label="Select 3D Scene"></select>
+        <span id="scene-badge" class="badge">Loading…</span>
+      </div>
+
+      <div id="boundary-banner" class="boundary-banner glass hidden" role="status">
+        Protective Perimeter — Aerial Boundary Reached
+      </div>
+
+      <div class="hud-group glass">
+        <div id="atmosphere-group" class="segmented" aria-label="Atmosphere">
+          <button type="button" class="seg-btn active" data-atmo="sunny">Sunny</button>
+          <button type="button" class="seg-btn" data-atmo="dusk">Dusk</button>
+          <button type="button" class="seg-btn" data-atmo="night">Night</button>
+          <button type="button" class="seg-btn" data-atmo="mist">Mist</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <label class="hud-label" for="quality-select">Render</label>
+        <select id="quality-select" class="hud-select" aria-label="Render Quality">
+          <option value="auto">Auto</option>
+          <option value="laptop">Laptop Ultra</option>
+          <option value="mobile">Mobile Fast</option>
+        </select>
+        <span id="perf-readout" class="perf-readout">-- FPS</span>
+      </div>
+    </header>
+
+    <!-- Bottom HUD: Viewpoints & Aerial Controls -->
+    <footer class="hud-bottom">
+      <nav id="viewpoint-bar" class="viewpoint-bar glass" aria-label="Aerial Viewpoints"></nav>
+
+      <div class="controls-hint glass" id="controls-hint">
+        <span><b>Drag</b> Look</span>
+        <span><b>WASD / Arrows</b> Fly</span>
+        <span><b>Space / Shift</b> Up / Down</span>
+        <span><b>Scroll</b> Speed</span>
+      </div>
+    </footer>
+
+    <!-- Touch Aerial Controls (shown on touch / small screens) -->
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Touch Flight Controls">
+      <div class="touch-pad glass">
+        <button type="button" class="pad-btn up" data-dir="forward" aria-label="Fly Forward">▲</button>
+        <div class="pad-row">
+          <button type="button" class="pad-btn" data-dir="left" aria-label="Strafe Left">◀</button>
+          <button type="button" class="pad-btn" data-dir="backward" aria-label="Fly Back">▼</button>
+          <button type="button" class="pad-btn" data-dir="right" aria-label="Strafe Right">▶</button>
+        </div>
+      </div>
+      <div class="touch-alt glass">
+        <button type="button" class="pad-btn" data-dir="ascend" aria-label="Ascend">↑ Alt</button>
+        <button type="button" class="pad-btn" data-dir="descend" aria-label="Descend">↓ Alt</button>
+      </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay">
+      <div class="loading-card glass">
+        <div class="spinner"></div>
+        <div id="loading-title" class="loading-title">Summoning Scene…</div>
+        <div id="loading-sub" class="loading-sub">Preparing shaders & terrain</div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
