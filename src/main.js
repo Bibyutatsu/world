@@ -51,6 +51,17 @@ const manager = new SceneManager({
   onSceneLoaded({ entry, viewpoints, tier }) {
     sceneBadge.textContent = `${entry.badge} · ${tier.label}`;
     atmosphereGroup.classList.toggle('hidden', !entry.hasAtmosphere);
+    const defaultAtmoLabels = {
+      sunny: 'Sunny',
+      dusk: 'Dusk',
+      night: 'Night',
+      mist: 'Mist',
+    };
+    const labels = entry.atmosphereLabels || defaultAtmoLabels;
+    atmosphereGroup.querySelectorAll('.seg-btn').forEach((btn) => {
+      const key = btn.dataset.atmo;
+      if (labels[key]) btn.textContent = labels[key];
+    });
     renderViewpoints(viewpoints);
 
     loadingOverlay.classList.add('fade-out');

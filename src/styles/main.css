@@ -382,3 +382,217 @@ body {
     right: 8px;
   }
 }
+
+/* ============================================================================
+   Game of Thrones Interactive Clockwork Map HUD & Lore Inspector
+   ============================================================================ */
+.got-toolbar {
+  position: fixed;
+  top: 60px;
+  left: 14px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  max-width: calc(100vw - 28px);
+}
+
+.got-btn {
+  border: 1px solid rgba(243, 194, 107, 0.24);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s, border-color 0.18s, color 0.18s;
+}
+
+.got-btn:hover {
+  background: rgba(243, 194, 107, 0.16);
+  border-color: rgba(243, 194, 107, 0.5);
+}
+
+.got-btn.active {
+  background: rgba(243, 194, 107, 0.24);
+  border-color: #f3c26b;
+  color: #f8d88e;
+}
+
+.got-btn.tour-active {
+  background: rgba(217, 119, 6, 0.34);
+  border-color: #fbbf24;
+  color: #fef3c7;
+}
+
+.got-inspector {
+  position: fixed;
+  top: 62px;
+  right: 14px;
+  z-index: 12;
+  width: 315px;
+  max-width: calc(100vw - 28px);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.got-inspector.hidden {
+  display: none !important;
+}
+
+.got-insp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.got-sigil-badge {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid #d4a64a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+.got-insp-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.got-insp-name {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f8d88e;
+}
+
+.got-insp-sub {
+  font-size: 11px;
+  color: #c2b59b;
+  margin-top: 2px;
+}
+
+.got-close-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.got-close-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--text);
+}
+
+.got-insp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.got-pill {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(243, 194, 107, 0.14);
+  color: #ecd194;
+  border: 1px solid rgba(243, 194, 107, 0.25);
+}
+
+.got-insp-body {
+  font-size: 12px;
+  line-height: 1.48;
+  color: #e4ded1;
+}
+
+.got-insp-mech {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #b7ad99;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.26);
+  border-left: 2px solid #d4a64a;
+}
+
+.got-insp-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.got-insp-actions .got-btn {
+  flex: 1;
+  text-align: center;
+  padding: 6px 10px;
+}
+
+.got-hover-tip {
+  position: fixed;
+  z-index: 14;
+  pointer-events: none;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #f8d88e;
+  transform: translate(-50%, -135%);
+  white-space: nowrap;
+}
+
+.got-credit {
+  position: fixed;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  font-size: 9.5px;
+  color: rgba(220, 206, 178, 0.55);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .got-toolbar {
+    top: 86px;
+    left: 8px;
+    padding: 4px 7px;
+  }
+
+  .got-inspector {
+    top: auto;
+    bottom: 62px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+
+  .got-credit {
+    display: none;
+  }
+}
