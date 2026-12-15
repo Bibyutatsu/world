@@ -24,6 +24,19 @@ export const SCENE_REGISTRY = [
     loader: () => import('./gameOfThrones/index.js'),
   },
   {
+    id: 'lord-of-the-rings',
+    name: 'Lord of the Rings — Middle-earth',
+    badge: 'Third Age',
+    hasAtmosphere: true,
+    atmosphereLabels: {
+      sunny: 'Third Age Dawn',
+      dusk: 'Shadow of Mordor',
+      night: 'Evenstar Night',
+      mist: 'Misty Mountains',
+    },
+    loader: () => import('./lordOfTheRings/index.js'),
+  },
+  {
     id: 'celestial-orrery',
     name: 'Celestial Orrery (Demo)',
     badge: 'Dynamic Scene',

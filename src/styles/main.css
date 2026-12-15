@@ -596,3 +596,262 @@ body {
     display: none;
   }
 }
+
+/* ============================================================================
+   Lord of the Rings — Middle-earth Interactive Map HUD & Lore Inspector
+   ============================================================================ */
+.lotr-toolbar {
+  position: fixed;
+  top: 60px;
+  left: 14px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  max-width: calc(100vw - 28px);
+}
+
+.lotr-btn {
+  border: 1px solid rgba(244, 213, 141, 0.24);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s, border-color 0.18s, color 0.18s;
+}
+
+.lotr-btn:hover {
+  background: rgba(244, 213, 141, 0.16);
+  border-color: rgba(244, 213, 141, 0.55);
+}
+
+.lotr-btn.active {
+  background: rgba(244, 213, 141, 0.24);
+  border-color: #f4d58d;
+  color: #fde9b4;
+}
+
+.lotr-btn.beacons-active {
+  background: rgba(234, 88, 12, 0.34);
+  border-color: #fb923c;
+  color: #ffedd5;
+}
+
+.lotr-btn.tour-active {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: #7dd3fc;
+  color: #e0f2fe;
+}
+
+.lotr-quest-legend {
+  position: fixed;
+  top: 102px;
+  left: 14px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #e6dec8;
+}
+
+.lotr-quest-legend.hidden {
+  display: none !important;
+}
+
+.lotr-quest-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.lotr-quest-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.lotr-inspector {
+  position: fixed;
+  top: 62px;
+  right: 14px;
+  z-index: 12;
+  width: 324px;
+  max-width: calc(100vw - 28px);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.lotr-inspector.hidden {
+  display: none !important;
+}
+
+.lotr-insp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lotr-crest-badge {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid #e4bd67;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+.lotr-insp-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.lotr-insp-name {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fbe3a4;
+}
+
+.lotr-insp-sub {
+  font-size: 11px;
+  color: #c5baa0;
+  margin-top: 2px;
+}
+
+.lotr-close-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.lotr-close-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--text);
+}
+
+.lotr-insp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lotr-pill {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(244, 213, 141, 0.14);
+  color: #f3dba0;
+  border: 1px solid rgba(244, 213, 141, 0.25);
+}
+
+.lotr-insp-body {
+  font-size: 12px;
+  line-height: 1.48;
+  color: #e6dfd2;
+}
+
+.lotr-insp-mech {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #b9b09c;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.26);
+  border-left: 2px solid #e4bd67;
+}
+
+.lotr-insp-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.lotr-insp-actions .lotr-btn {
+  flex: 1;
+  text-align: center;
+  padding: 6px 10px;
+}
+
+.lotr-hover-tip {
+  position: fixed;
+  z-index: 14;
+  pointer-events: none;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #fbe3a4;
+  transform: translate(-50%, -135%);
+  white-space: nowrap;
+}
+
+.lotr-credit {
+  position: fixed;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  font-size: 9.5px;
+  color: rgba(226, 214, 186, 0.56);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .lotr-toolbar {
+    top: 86px;
+    left: 8px;
+    padding: 4px 7px;
+  }
+
+  .lotr-quest-legend {
+    top: 132px;
+    left: 8px;
+    font-size: 10px;
+    padding: 4px 9px;
+  }
+
+  .lotr-inspector {
+    top: auto;
+    bottom: 62px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+
+  .lotr-credit {
+    display: none;
+  }
+}
