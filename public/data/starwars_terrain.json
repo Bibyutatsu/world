@@ -1,0 +1,27 @@
+{
+  "resolution": 512,
+  "worldSize": 760.0,
+  "lavaLevel": 0.0,
+  "fortressPos": [
+    -30.0,
+    46.0,
+    -68.0
+  ],
+  "waterfallPos": [
+    -16.0,
+    43.2,
+    -41.0
+  ],
+  "refineryPos": [
+    58.0,
+    13.5,
+    34.0
+  ],
+  "starDestroyerPos": [
+    55.0,
+    178.0,
+    -145.0
+  ],
+  "minY": -9.904725074768066,
+  "maxY": 171.9429473876953
+}
