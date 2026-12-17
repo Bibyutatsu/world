@@ -53,11 +53,36 @@ export async function loadArrakisTerrain({ textures, tier, atmoCfg }) {
 
   const normAttr = geo.attributes.normal;
   const colors = new Float32Array(posAttr.count * 3);
+  const rockMasks = new Float32Array(posAttr.count);
 
-  const cTroughSand = new THREE.Color('#c2874c');
-  const cMidSand = new THREE.Color('#e3b172');
-  const cCrestSand = new THREE.Color('#f7d59c');
-  const cSpiceSand = new THREE.Color('#b86048');
+  const wallSpine = [
+    [-255, 42],
+    [-205, -24],
+    [-152, -74],
+    [-116, -96],
+    [-68, -134],
+    [-8, -162],
+    [68, -184],
+    [145, -206],
+  ];
+  function distToWallSpine(px, pz) {
+    let minD = 999;
+    for (let s = 0; s < wallSpine.length - 1; s++) {
+      const [ax, az] = wallSpine[s];
+      const [bx, bz] = wallSpine[s + 1];
+      const vx = bx - ax;
+      const vz = bz - az;
+      const t = THREE.MathUtils.clamp(((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz), 0, 1);
+      const d = Math.hypot(px - (ax + t * vx), pz - (az + t * vz));
+      if (d < minD) minD = d;
+    }
+    return minD;
+  }
+
+  const cTroughSand = new THREE.Color('#c88d50');
+  const cMidSand = new THREE.Color('#e6b676');
+  const cCrestSand = new THREE.Color('#f8d89f');
+  const cSpiceSand = new THREE.Color('#bd6a4c');
   const cRedRock = new THREE.Color('#9a4f34');
   const cHighRock = new THREE.Color('#b56c4c');
   const cArrakeenStone = new THREE.Color('#a48e74');
@@ -67,6 +92,8 @@ export async function loadArrakisTerrain({ textures, tier, atmoCfg }) {
   const arrZ = meta.arrakeen.z;
   const harvX = meta.harvesterPan.x;
   const harvZ = meta.harvesterPan.z;
+  const stCliffX = meta.sietchTabr.cliffX;
+  const stCliffZ = meta.sietchTabr.cliffZ;
 
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i);
@@ -74,19 +101,28 @@ export async function loadArrakisTerrain({ textures, tier, atmoCfg }) {
     const z = posAttr.getZ(i);
     const ny = normAttr.getY(i);
 
+    const wallMask = 1.0 - THREE.MathUtils.smoothstep(distToWallSpine(x, z), 24.0, 54.0);
+    const sietchMask = 1.0 - THREE.MathUtils.smoothstep(Math.hypot(x - stCliffX, z - stCliffZ), 24.0, 48.0);
+    const elevMask = THREE.MathUtils.smoothstep(y, 31.0, 36.5);
+    const rockZone = Math.min(
+      1.0,
+      Math.max(elevMask, Math.max(wallMask, sietchMask) * THREE.MathUtils.smoothstep(y, 17.5, 25.0)),
+    );
+    rockMasks[i] = rockZone;
+
     const hBlend = THREE.MathUtils.smoothstep(y, 6.0, 27.0);
     const patch = 0.5 + 0.5 * Math.sin(x * 0.036 + z * 0.024) * Math.cos(z * 0.044 - x * 0.018);
     temp.copy(cTroughSand).lerp(cMidSand, THREE.MathUtils.clamp(hBlend * 0.8 + patch * 0.25, 0, 1));
-    temp.lerp(cCrestSand, THREE.MathUtils.smoothstep(y, 19.0, 32.0) * 0.72);
+    temp.lerp(cCrestSand, THREE.MathUtils.smoothstep(y, 19.0, 32.0) * 0.74);
 
-    // Rich cinnamon-ochre spice pan around Harvester
+    // Rich cinnamon-ochre spice pan around Harvester (only on sand, never rock)
     const dHarv = Math.hypot(x - harvX, z - harvZ);
-    const spiceFactor = 1.0 - THREE.MathUtils.smoothstep(dHarv, 8.0, 36.0);
-    temp.lerp(cSpiceSand, spiceFactor * 0.58);
+    const spiceFactor = (1.0 - THREE.MathUtils.smoothstep(dHarv, 8.0, 36.0)) * (1.0 - rockZone);
+    temp.lerp(cSpiceSand, spiceFactor * 0.52);
 
-    // Steep sandstone escarpments & Shield Wall ridges
-    const rockSlope = THREE.MathUtils.smoothstep(1.0 - ny, 0.09, 0.34);
-    const highMesa = THREE.MathUtils.smoothstep(y, 35.0, 62.0);
+    // Steep sandstone escarpments & mesas ONLY inside rock zones (keep dune slip-faces golden sand!)
+    const rockSlope = rockZone * THREE.MathUtils.smoothstep(1.0 - ny, 0.12, 0.36);
+    const highMesa = THREE.MathUtils.smoothstep(y, 35.0, 62.0) * rockZone;
     temp.lerp(cRedRock, Math.max(rockSlope, highMesa * 0.75));
     temp.lerp(cHighRock, THREE.MathUtils.smoothstep(y, 58.0, 96.0) * 0.55);
 
@@ -100,6 +136,7 @@ export async function loadArrakisTerrain({ textures, tier, atmoCfg }) {
     colors[i * 3 + 2] = temp.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('aRockMask', new THREE.BufferAttribute(rockMasks, 1));
 
   const terrainMat = new THREE.MeshStandardMaterial({
     map: textures.sandAlbedo,
@@ -174,19 +211,27 @@ export async function loadArrakisTerrain({ textures, tier, atmoCfg }) {
       const alongPass = (x + 118) * 0.71 + (z + 94) * 0.7;
       if (Math.abs(alongPass) < 62 && passDist < 12) continue;
 
-      const dh =
-        Math.abs(sampleHeight(x + 2.5, z) - sampleHeight(x - 2.5, z)) +
-        Math.abs(sampleHeight(x, z + 2.5) - sampleHeight(x, z - 2.5));
+      const hE = sampleHeight(x + 2.2, z);
+      const hW = sampleHeight(x - 2.2, z);
+      const hN = sampleHeight(x, z + 2.2);
+      const hS = sampleHeight(x, z - 2.2);
+      const minNY = Math.min(hE, hW, hN, hS);
+      const maxNY = Math.max(hE, hW, hN, hS);
+      const dh = Math.abs(hE - hW) + Math.abs(hN - hS);
 
-      // Prefer talus slopes around Shield Wall & Sietch Tabr, plus occasional desert rock spires
-      const nearWall = y > 21.0 && dh > 1.8;
-      const nearSietch = Math.hypot(x - meta.sietchTabr.cliffX, z - meta.sietchTabr.cliffZ) < 52 && y > 16.0;
+      // Moderate talus slopes only (1.2 < dh < 6.0, y < 42) and no sharp dropoffs on neighbors
+      if (y >= 42.0 || dh <= 1.2 || dh >= 6.0) continue;
+      if ((y - minNY) > 2.0 || (maxNY - minNY) > 4.4) continue;
+
+      const nearWall = distToWallSpine(x, z) < 56.0 && y > 18.0;
+      const nearSietch = Math.hypot(x - stCliffX, z - stCliffZ) < 52.0 && y > 16.0;
       if (!nearWall && !nearSietch) continue;
 
-      const sx = 2.1 + rand() * 4.2;
-      const sy = 1.5 + rand() * 3.4;
-      const sz = 2.1 + rand() * 4.0;
-      dummy.position.set(x, y - sy * 0.32, z);
+      const sx = 2.0 + rand() * 3.8;
+      const sy = 1.5 + rand() * 3.0;
+      const sz = 2.0 + rand() * 3.6;
+      // Sink deeply into lowest neighbor footing so boulders never float
+      dummy.position.set(x, Math.min(y, minNY + 0.35) - sy * 0.62, z);
       dummy.rotation.set((rand() - 0.5) * 0.35, rand() * Math.PI * 2, (rand() - 0.5) * 0.35);
       dummy.scale.set(sx, sy, sz);
       dummy.updateMatrix();
