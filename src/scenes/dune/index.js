@@ -80,8 +80,7 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
   scene.fog = new THREE.FogExp2(atmoCfg.fogColor.getHex(), atmoCfg.fogDensity);
 
   const initialHDR = await loadDuneAtmosphereHDR(renderer, atmoCfg.envKey);
-  scene.background = initialHDR.background;
-  scene.backgroundIntensity = atmoCfg.bgIntensity;
+  scene.background = null;
   scene.environment = initialHDR.environment;
   scene.environmentIntensity = atmoCfg.envIntensity;
 
@@ -109,8 +108,8 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
   sunLight.shadow.camera.updateProjectionMatrix();
   scene.add(sunLight.target, sunLight);
 
-  // 2. Arrakis Starlit Sky + Dual Moons (Krelln & Arvon)
-  const sky = buildArrakisSky({ tier });
+  // 2. Procedural Arrakis Desert Sky Dome, Starfield & Dual Moons (Krelln & Arvon)
+  const sky = buildArrakisSky({ tier, atmoCfg });
   sky.setAtmosphere(atmoCfg);
   scene.add(sky.group);
 
@@ -189,8 +188,8 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
     {
       id: 'ornithopter-patrol',
       label: 'Ornithopter Patrol',
-      position: new THREE.Vector3(-56, 62, -16),
-      target: new THREE.Vector3(-92, 38, -74),
+      position: new THREE.Vector3(-26, 78, 8),
+      target: new THREE.Vector3(-96, 44, -82),
     },
     {
       id: 'two-moons',
@@ -224,8 +223,7 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
 
     const hdr = await loadDuneAtmosphereHDR(renderer, cfg.envKey);
     if (token !== atmoToken) return;
-    scene.background = hdr.background;
-    scene.backgroundIntensity = cfg.bgIntensity;
+    scene.background = null;
     scene.environment = hdr.environment;
     scene.environmentIntensity = cfg.envIntensity;
   }
@@ -250,6 +248,7 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
       applyAtmosphere(nextKey);
     },
     update(dt, elapsed, camera) {
+      sky.update(elapsed);
       terrain.update(dt, elapsed);
       landmarks.update(dt, elapsed);
       creatures.update(dt, elapsed);

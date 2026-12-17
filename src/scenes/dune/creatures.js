@@ -8,8 +8,8 @@ function createSandSprayTexture() {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
-  grad.addColorStop(0.0, 'rgba(246, 206, 144, 0.92)');
-  grad.addColorStop(0.5, 'rgba(208, 148, 86, 0.45)');
+  grad.addColorStop(0.0, 'rgba(236, 198, 140, 0.45)');
+  grad.addColorStop(0.55, 'rgba(198, 148, 86, 0.18)');
   grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
@@ -156,12 +156,13 @@ export async function buildArrakisCreatures({ textures, meta, sampleHeight, tier
   sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
   const sprayMat = new THREE.PointsMaterial({
     map: createSandSprayTexture(),
-    color: new THREE.Color('#f0c27d'),
-    size: 5.4,
+    color: new THREE.Color('#e2bd84'),
+    size: 6.4,
     sizeAttenuation: true,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.42,
     depthWrite: false,
+    blending: THREE.NormalBlending,
   });
   const sprayPoints = new THREE.Points(sprayGeo, sprayMat);
   sprayPoints.frustumCulled = false;
@@ -339,7 +340,7 @@ export async function buildArrakisCreatures({ textures, meta, sampleHeight, tier
     {
       scale: 1.05,
       speed: 0.036,
-      offset: 0.08,
+      offset: 0.22,
       points: [
         [-152, 34, -130],
         [-118, 33, -94],   // straight through Habbanya Pass
@@ -353,7 +354,7 @@ export async function buildArrakisCreatures({ textures, meta, sampleHeight, tier
     {
       scale: 0.95,
       speed: 0.033,
-      offset: 0.54,
+      offset: 0.68,
       points: [
         [-144, 38, -124],
         [-114, 35, -90],
@@ -395,7 +396,7 @@ export async function buildArrakisCreatures({ textures, meta, sampleHeight, tier
     {
       scale: 1.02,
       speed: 0.026,
-      offset: 0.38,
+      offset: 0.58,
       points: [
         [68, 46, 86],      // skim front of Sietch Tabr
         [14, 44, 96],

@@ -12,20 +12,25 @@ export const DUNE_ATMOS_PRESETS = {
     hemiSky: new THREE.Color('#f7d89c'),
     hemiGround: new THREE.Color('#80542c'),
     hemiIntensity: 1.25,
-    fogColor: new THREE.Color('#d8b382'),
-    fogDensity: 0.00085,
-    bgIntensity: 0.92,
+    fogColor: new THREE.Color('#deb98a'),
+    fogDensity: 0.00082,
     envIntensity: 1.02,
-    spiceShimmer: 1.05,
+    skyZenith: new THREE.Color('#2b6ba6'),
+    skyMid: new THREE.Color('#8db4cc'),
+    skyHorizon: new THREE.Color('#edd09c'),
+    skySunGlow: new THREE.Color('#fff2cc'),
+    skySunPower: 28.0,
+    skyDustMix: 0.14,
+    spiceShimmer: 0.95,
     sandRippleStrength: 1.0,
-    stormDustOpacity: 0.16,
+    stormDustOpacity: 0.14,
     stormSpeed: 0.55,
     troughMistColor: new THREE.Color('#e6c99b'),
     troughMistOpacity: 0.05,
     beaconEmissive: 0.25,
     torchEmissive: 0.20,
     starOpacity: 0.0,
-    moonOpacity: 0.14,
+    moonOpacity: 0.18,
   },
   dusk: {
     key: 'dusk',
@@ -37,20 +42,25 @@ export const DUNE_ATMOS_PRESETS = {
     hemiSky: new THREE.Color('#cf7346'),
     hemiGround: new THREE.Color('#4a2819'),
     hemiIntensity: 1.15,
-    fogColor: new THREE.Color('#9e5731'),
-    fogDensity: 0.00335,
-    bgIntensity: 0.85,
+    fogColor: new THREE.Color('#a45a30'),
+    fogDensity: 0.00315,
     envIntensity: 0.84,
-    spiceShimmer: 0.9,
+    skyZenith: new THREE.Color('#662d16'),
+    skyMid: new THREE.Color('#b05728'),
+    skyHorizon: new THREE.Color('#db7e3d'),
+    skySunGlow: new THREE.Color('#ffb96b'),
+    skySunPower: 14.0,
+    skyDustMix: 0.72,
+    spiceShimmer: 0.85,
     sandRippleStrength: 1.15,
-    stormDustOpacity: 0.68,
+    stormDustOpacity: 0.56,
     stormSpeed: 2.65,
     troughMistColor: new THREE.Color('#c76e3b'),
-    troughMistOpacity: 0.26,
+    troughMistOpacity: 0.24,
     beaconEmissive: 2.6,
     torchEmissive: 2.4,
     starOpacity: 0.0,
-    moonOpacity: 0.22,
+    moonOpacity: 0.24,
   },
   night: {
     key: 'night',
@@ -63,15 +73,20 @@ export const DUNE_ATMOS_PRESETS = {
     hemiGround: new THREE.Color('#191522'),
     hemiIntensity: 0.98,
     fogColor: new THREE.Color('#0c1328'),
-    fogDensity: 0.00142,
-    bgIntensity: 0.78,
+    fogDensity: 0.00138,
     envIntensity: 0.60,
-    spiceShimmer: 1.65,
+    skyZenith: new THREE.Color('#030612'),
+    skyMid: new THREE.Color('#0a122b'),
+    skyHorizon: new THREE.Color('#192446'),
+    skySunGlow: new THREE.Color('#6b95d8'),
+    skySunPower: 36.0,
+    skyDustMix: 0.08,
+    spiceShimmer: 1.45,
     sandRippleStrength: 0.9,
-    stormDustOpacity: 0.12,
+    stormDustOpacity: 0.10,
     stormSpeed: 0.42,
     troughMistColor: new THREE.Color('#3f5585'),
-    troughMistOpacity: 0.12,
+    troughMistOpacity: 0.11,
     beaconEmissive: 3.8,
     torchEmissive: 4.0,
     starOpacity: 1.0,
@@ -87,20 +102,25 @@ export const DUNE_ATMOS_PRESETS = {
     hemiSky: new THREE.Color('#98a6c0'),
     hemiGround: new THREE.Color('#4a403a'),
     hemiIntensity: 1.18,
-    fogColor: new THREE.Color('#868f9e'),
-    fogDensity: 0.00245,
-    bgIntensity: 0.88,
+    fogColor: new THREE.Color('#948a98'),
+    fogDensity: 0.00235,
     envIntensity: 0.82,
-    spiceShimmer: 0.75,
+    skyZenith: new THREE.Color('#323b58'),
+    skyMid: new THREE.Color('#6c6480'),
+    skyHorizon: new THREE.Color('#cca18a'),
+    skySunGlow: new THREE.Color('#f0c8a8'),
+    skySunPower: 20.0,
+    skyDustMix: 0.34,
+    spiceShimmer: 0.7,
     sandRippleStrength: 0.95,
-    stormDustOpacity: 0.16,
+    stormDustOpacity: 0.15,
     stormSpeed: 0.36,
-    troughMistColor: new THREE.Color('#aeb9cc'),
-    troughMistOpacity: 0.38,
+    troughMistColor: new THREE.Color('#b6b9cc'),
+    troughMistOpacity: 0.36,
     beaconEmissive: 1.6,
     torchEmissive: 1.85,
-    starOpacity: 0.26,
-    moonOpacity: 0.56,
+    starOpacity: 0.32,
+    moonOpacity: 0.58,
   },
 };
 
@@ -108,8 +128,7 @@ const hdrLoader = new HDRLoader();
 const envCache = new Map();
 
 /**
- * Loads an atmosphere HDRI and builds its PMREM environment texture.
- * Cached on the module only for scene.background/scene.environment (which SceneManager does not dispose).
+ * Loads an atmosphere HDRI and builds its PMREM environment texture for scene.environment IBL.
  */
 export async function loadDuneAtmosphereHDR(renderer, envKey = 'dune_noon') {
   if (envCache.has(envKey)) {
@@ -129,7 +148,6 @@ export async function loadDuneAtmosphereHDR(renderer, envKey = 'dune_noon') {
   pmrem.dispose();
 
   const bundle = {
-    background: hdrTex,
     environment: pmremRT.texture,
   };
   envCache.set(envKey, bundle);
@@ -138,7 +156,7 @@ export async function loadDuneAtmosphereHDR(renderer, envKey = 'dune_noon') {
 
 /**
  * Injects wind-rippled sand micro-normals across dunes, triplanar sandstone strata
- * on steep Shield Wall & Sietch cliffs, and subtle violet-gold Spice Melange shimmer.
+ * strictly on Shield Wall & Sietch rock zones, and smooth continuous Spice Melange shimmer.
  */
 export function applyArrakisSandShader(
   material,
@@ -160,12 +178,15 @@ export function applyArrakisSandShader(
       .replace(
         '#include <common>',
         `#include <common>
+         attribute float aRockMask;
+         varying float vRockMask;
          varying vec3 vArrakisWorldPos;
          varying vec3 vArrakisWorldNorm;`,
       )
       .replace(
         '#include <worldpos_vertex>',
         `#include <worldpos_vertex>
+         vRockMask = aRockMask;
          vArrakisWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
          vArrakisWorldNorm = normalize(mat3(modelMatrix) * objectNormal);`,
       );
@@ -179,6 +200,7 @@ export function applyArrakisSandShader(
          uniform float uSpiceShimmer;
          uniform float uRippleStrength;
          uniform vec2 uHarvesterPos;
+         varying float vRockMask;
          varying vec3 vArrakisWorldPos;
          varying vec3 vArrakisWorldNorm;
 
@@ -200,8 +222,15 @@ export function applyArrakisSandShader(
         '#include <map_fragment>',
         `#include <map_fragment>
          vec3 wNorm = normalize(vArrakisWorldNorm);
-         float cliffSteep = smoothstep(0.84, 0.52, wNorm.y);
-         float sandMask = (1.0 - cliffSteep) * smoothstep(2.0, 6.5, vArrakisWorldPos.y);
+         // Restrict sandstone cliff coloring strictly to rock zones / Shield Wall / Sietch / high mesas
+         float rockZone = clamp(max(vRockMask, smoothstep(31.5, 36.5, vArrakisWorldPos.y)), 0.0, 1.0);
+         float cliffSteep = clamp(
+           rockZone * smoothstep(0.84, 0.56, wNorm.y) +
+           rockZone * smoothstep(34.0, 44.0, vArrakisWorldPos.y) * 0.68,
+           0.0,
+           1.0
+         );
+         float sandMask = (1.0 - rockZone * 0.92) * (1.0 - cliffSteep) * smoothstep(2.0, 6.0, vArrakisWorldPos.y);
 
          // Triplanar red sandstone strata on Shield Wall escarpments & Sietch Tabr mesa
          vec3 blendW = pow(abs(wNorm), vec3(4.0));
@@ -214,41 +243,42 @@ export function applyArrakisSandShader(
          float strataNoise = dNoise(vArrakisWorldPos.xz * 0.06);
          float strataBand = sin(vArrakisWorldPos.y * 0.92 + strataNoise * 3.5) * 0.5 + 0.5;
          vec3 strataTint = mix(vec3(0.68, 0.36, 0.24), vec3(1.12, 0.78, 0.54), strataBand);
-         vec3 cliffCol = triCliff * strataTint * 1.18;
+         vec3 cliffCol = triCliff * strataTint * 1.16;
 
-         // Wind-rippled sand albedo contrast across sweeping dunes
+         // Wind-rippled sand albedo contrast across sweeping golden dunes
          vec2 windDir = normalize(vec2(0.72, 0.69));
          vec2 crossDir = vec2(-windDir.y, windDir.x);
          float rippleCoord = dot(vArrakisWorldPos.xz, windDir) * 2.55
                            + sin(dot(vArrakisWorldPos.xz, crossDir) * 0.42) * 1.55
                            + dNoise(vArrakisWorldPos.xz * 0.14) * 2.4;
          float rippleWave = sin(rippleCoord);
-         float grainDetail = 0.90 + 0.20 * dNoise(vArrakisWorldPos.xz * 0.9);
-         diffuseColor.rgb *= mix(1.0, grainDetail * (0.94 + 0.08 * rippleWave), sandMask);
-         diffuseColor.rgb = mix(diffuseColor.rgb, cliffCol, cliffSteep * 0.90);
+         float grainDetail = 0.92 + 0.16 * dNoise(vArrakisWorldPos.xz * 0.85);
+         diffuseColor.rgb *= mix(1.0, grainDetail * (0.95 + 0.07 * rippleWave), sandMask);
+         diffuseColor.rgb = mix(diffuseColor.rgb, cliffCol, cliffSteep * 0.92);
 
-         // Subtle violet-gold Spice Melange shimmer concentrated in desert troughs & Harvester blow
-         float harvProx = 1.0 - smoothstep(8.0, 62.0, length(vArrakisWorldPos.xz - uHarvesterPos));
-         float troughMask = smoothstep(22.0, 6.5, vArrakisWorldPos.y) * sandMask;
-         float veinNoise = smoothstep(0.56, 0.86, dNoise(vArrakisWorldPos.xz * 0.048));
-         float spiceMask = clamp(max(harvProx * 0.85, troughMask * veinNoise * 0.72), 0.0, 1.0) * sandMask;
+         // Smooth continuous dual-frequency Spice Melange shimmer gated strictly to sand (zero squares/cliffs)
+         float harvProx = 1.0 - smoothstep(8.0, 58.0, length(vArrakisWorldPos.xz - uHarvesterPos));
+         float troughMask = smoothstep(21.0, 7.0, vArrakisWorldPos.y) * sandMask;
+         float veinNoise = smoothstep(0.56, 0.88, dNoise(vArrakisWorldPos.xz * 0.046));
+         float spiceMask = clamp(max(harvProx * 0.85, troughMask * veinNoise * 0.70), 0.0, 1.0) * sandMask;
 
-         vec2 cell = floor(vArrakisWorldPos.xz * 2.8);
-         float cellRnd = dHash(cell);
-         float fleck = pow(cellRnd, 13.0);
-         float twinkle = 0.45 + 0.55 * sin(uTime * 3.4 + cellRnd * 31.415);
-         vec3 spiceHue = mix(vec3(0.95, 0.56, 0.16), vec3(0.72, 0.32, 0.95), smoothstep(0.35, 0.85, dNoise(vArrakisWorldPos.xz * 0.11)));
+         float nA = dNoise(vArrakisWorldPos.xz * 1.35 + vec2(3.1, 7.4));
+         float nB = dNoise(vArrakisWorldPos.xz * 2.95 - vec2(11.7, 4.9));
+         float nC = dNoise(vArrakisWorldPos.xz * 4.6 + vec2(uTime * 0.08, -uTime * 0.06));
+         float glint = pow(clamp(nA * nB * 1.85, 0.0, 1.0), 4.5) * (0.45 + 0.55 * sin(nC * 12.566 + uTime * 2.1));
+         vec3 spiceHue = mix(vec3(0.92, 0.55, 0.20), vec3(0.68, 0.34, 0.86), smoothstep(0.35, 0.85, dNoise(vArrakisWorldPos.xz * 0.10)));
 
-         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.78 + spiceHue * 0.36, spiceMask * 0.48);
-         totalEmissiveRadiance += spiceHue * (fleck * twinkle * (0.45 + 1.15 * spiceMask) + spiceMask * 0.08) * uSpiceShimmer;`,
+         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.82 + spiceHue * 0.30, spiceMask * 0.42);
+         totalEmissiveRadiance += spiceHue * (glint * (0.14 + 0.65 * spiceMask) + spiceMask * 0.06) * sandMask * uSpiceShimmer;`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
          {
            vec3 wN = normalize(vArrakisWorldNorm);
-           float cSteep = smoothstep(0.84, 0.52, wN.y);
-           float sMask = (1.0 - cSteep) * smoothstep(2.0, 6.5, vArrakisWorldPos.y);
+           float rZone = clamp(max(vRockMask, smoothstep(31.5, 36.5, vArrakisWorldPos.y)), 0.0, 1.0);
+           float cSteep = clamp(rZone * smoothstep(0.84, 0.56, wN.y) + rZone * smoothstep(34.0, 44.0, vArrakisWorldPos.y) * 0.68, 0.0, 1.0);
+           float sMask = (1.0 - rZone * 0.92) * (1.0 - cSteep) * smoothstep(2.0, 6.0, vArrakisWorldPos.y);
            vec2 wDir = normalize(vec2(0.72, 0.69));
            vec2 cDir = vec2(-wDir.y, wDir.x);
            float rCoord = dot(vArrakisWorldPos.xz, wDir) * 2.55
@@ -261,7 +291,7 @@ export function applyArrakisSandShader(
          }`,
       );
   };
-  material.customProgramCacheKey = () => 'arrakis_sand_triplanar_v1';
+  material.customProgramCacheKey = () => 'arrakis_sand_triplanar_v2';
   return uniforms;
 }
 
@@ -283,7 +313,6 @@ function createMoonTexture(baseHex, mareHex, cratersSeed) {
     return (s - 1) / 2147483646;
   };
 
-  // Broad lunar maria & Muad'Dib shadow silhouette
   for (let i = 0; i < 24; i++) {
     const x = rand() * size;
     const y = rand() * size;
@@ -297,7 +326,6 @@ function createMoonTexture(baseHex, mareHex, cratersSeed) {
     ctx.fill();
   }
 
-  // Crisp impact craters
   for (let i = 0; i < 36; i++) {
     const x = rand() * size;
     const y = rand() * size;
@@ -315,12 +343,92 @@ function createMoonTexture(baseHex, mareHex, cratersSeed) {
 }
 
 /**
- * Builds the Arrakis starlit dome (tier.starCount) and the dual moons Krelln & Arvon.
+ * Builds the procedural Arrakis Desert Sky Dome ShaderMaterial, starfield (tier.starCount),
+ * and dual moons Krelln & Arvon (eliminating any earthly mountains from HDR backgrounds).
  */
-export function buildArrakisSky({ tier }) {
+export function buildArrakisSky({ tier, atmoCfg }) {
   const group = new THREE.Group();
 
-  // Starfield scaled to tier.starCount
+  // 1. Procedural Arrakis Sky Dome (BackSide sphere radius 680)
+  const skyDomeMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uZenith: { value: atmoCfg.skyZenith.clone() },
+      uMid: { value: atmoCfg.skyMid.clone() },
+      uHorizon: { value: atmoCfg.skyHorizon.clone() },
+      uSunDir: { value: atmoCfg.sunDir.clone() },
+      uSunGlow: { value: atmoCfg.skySunGlow.clone() },
+      uSunPower: { value: atmoCfg.skySunPower },
+      uDustMix: { value: atmoCfg.skyDustMix },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vSkyDir;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vSkyDir = normalize(position);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uZenith;
+      uniform vec3 uMid;
+      uniform vec3 uHorizon;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunGlow;
+      uniform float uSunPower;
+      uniform float uDustMix;
+      varying vec3 vSkyDir;
+
+      float sHash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float sNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(sHash(i), sHash(i + vec2(1.0, 0.0)), u.x),
+          mix(sHash(i + vec2(0.0, 1.0)), sHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
+      void main() {
+        vec3 d = normalize(vSkyDir);
+        float elev = clamp(d.y, 0.0, 1.0);
+
+        vec3 sky = mix(uHorizon, uMid, smoothstep(0.0, 0.24, elev));
+        sky = mix(sky, uZenith, smoothstep(0.18, 0.88, elev));
+
+        // Atmospheric desert dust wisps & Coriolis storm bands near horizon
+        float az = atan(d.z, d.x);
+        vec2 bandUv = vec2(az * 2.4 + uTime * 0.014, elev * 8.0);
+        float dustFbm = sNoise(bandUv) * 0.65 + sNoise(bandUv * 2.3 - vec2(uTime * 0.02, 0.0)) * 0.35;
+        float horizonBand = (1.0 - smoothstep(0.02, 0.46, elev)) * uDustMix;
+        sky = mix(sky, uHorizon * 1.08, horizonBand * dustFbm);
+
+        // Desert solar / lunar atmospheric scattering halo
+        float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
+        float halo = pow(sunDot, uSunPower) * 0.85 + pow(sunDot, 4.5) * 0.18;
+        sky += uSunGlow * halo;
+
+        gl_FragColor = vec4(sky, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(680, 36, 24), skyDomeMat);
+  skyDome.renderOrder = -10;
+  skyDome.matrixAutoUpdate = false;
+  skyDome.updateMatrix();
+  group.add(skyDome);
+
+  // 2. Starfield scaled to tier.starCount (inside skyDome radius 680)
   const starCount = tier.starCount || 1200;
   const starPos = new Float32Array(starCount * 3);
   const starCol = new Float32Array(starCount * 3);
@@ -332,8 +440,8 @@ export function buildArrakisSky({ tier }) {
   const c = new THREE.Color();
   for (let i = 0; i < starCount; i++) {
     const theta = rand() * Math.PI * 2;
-    const phi = Math.acos(0.08 + rand() * 0.92); // upper hemisphere
-    const r = 510 + rand() * 95;
+    const phi = Math.acos(0.06 + rand() * 0.94);
+    const r = 510 + rand() * 90;
     starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
     starPos[i * 3 + 1] = r * Math.cos(phi);
     starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
@@ -352,7 +460,7 @@ export function buildArrakisSky({ tier }) {
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
   const starMat = new THREE.PointsMaterial({
-    size: 2.1,
+    size: 2.3,
     sizeAttenuation: true,
     vertexColors: true,
     transparent: true,
@@ -365,7 +473,7 @@ export function buildArrakisSky({ tier }) {
   stars.updateMatrix();
   group.add(stars);
 
-  // Dual Moons of Arrakis: Krelln (larger ochre-ivory) & Arvon (smaller silver-blue)
+  // 3. Dual Moons of Arrakis: Krelln (larger ochre-ivory) & Arvon (smaller silver-blue)
   const krellnTex = createMoonTexture('#e8d9be', 'rgba(128, 108, 86, 0.38)', 701);
   const krellnMat = new THREE.MeshStandardMaterial({
     map: krellnTex,
@@ -403,6 +511,14 @@ export function buildArrakisSky({ tier }) {
   return {
     group,
     setAtmosphere(cfg) {
+      skyDomeMat.uniforms.uZenith.value.copy(cfg.skyZenith);
+      skyDomeMat.uniforms.uMid.value.copy(cfg.skyMid);
+      skyDomeMat.uniforms.uHorizon.value.copy(cfg.skyHorizon);
+      skyDomeMat.uniforms.uSunDir.value.copy(cfg.sunDir);
+      skyDomeMat.uniforms.uSunGlow.value.copy(cfg.skySunGlow);
+      skyDomeMat.uniforms.uSunPower.value = cfg.skySunPower;
+      skyDomeMat.uniforms.uDustMix.value = cfg.skyDustMix;
+
       starMat.opacity = cfg.starOpacity;
       stars.visible = cfg.starOpacity > 0.01;
       krellnMat.opacity = cfg.moonOpacity;
@@ -411,6 +527,9 @@ export function buildArrakisSky({ tier }) {
       arvonMat.opacity = cfg.moonOpacity * 0.92;
       arvonMat.emissiveIntensity = 0.3 + cfg.moonOpacity * 0.65;
       arvon.visible = cfg.moonOpacity > 0.02;
+    },
+    update(elapsed) {
+      skyDomeMat.uniforms.uTime.value = elapsed;
     },
   };
 }

@@ -48,7 +48,7 @@ function createAtreidesBannerTexture() {
 }
 
 /**
- * Soft radial dust/spice plume particle texture.
+ * Soft radial sandy-ochre & cinnamon spice-dust puff texture (non-emissive dust haze).
  */
 function createSpicePlumeTexture() {
   const size = 64;
@@ -57,9 +57,9 @@ function createSpicePlumeTexture() {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
-  grad.addColorStop(0.0, 'rgba(255, 225, 165, 0.95)');
-  grad.addColorStop(0.45, 'rgba(232, 140, 56, 0.52)');
-  grad.addColorStop(0.8, 'rgba(154, 72, 138, 0.18)');
+  grad.addColorStop(0.0, 'rgba(232, 186, 126, 0.48)');
+  grad.addColorStop(0.45, 'rgba(196, 134, 78, 0.24)');
+  grad.addColorStop(0.78, 'rgba(146, 88, 108, 0.08)');
   grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
@@ -325,13 +325,57 @@ export async function buildArrakisLandmarks({ textures, meta, sampleHeight, tier
   sietchMesh.receiveShadow = true;
   sietchGroup.add(sietchMesh);
 
-  // Dark shadowed cavern recess behind the portal pylons
-  const caveRecess = new THREE.Mesh(
-    new THREE.BoxGeometry(5.8, 11.2, 4.0),
-    new THREE.MeshStandardMaterial({ color: '#140c09', roughness: 0.96 }),
+  // Recessed dark sandstone masonry portal archways & deep shadowed inner cavern hall
+  const portalRecessMat = new THREE.MeshStandardMaterial({
+    map: textures.sandstoneAlbedo,
+    normalMap: textures.sandstoneNormal,
+    color: new THREE.Color('#3b2219'),
+    roughness: 0.96,
+    metalness: 0.02,
+  });
+  const portalFrameParts = [];
+  // 3 stepped masonry arch ribs stepping inward to create genuine cave depth
+  for (let step = 0; step < 3; step++) {
+    const zPos = -2.2 - step * 1.45;
+    const spanW = 6.4 - step * 0.7;
+    const spanH = 11.4 - step * 0.9;
+    // Left & right stone doorjamb ribs
+    for (const side of [-1, 1]) {
+      const jamb = new THREE.BoxGeometry(1.1, spanH, 1.3).toNonIndexed();
+      mat4.makeTranslation(side * (spanW * 0.5), spanH * 0.5, zPos);
+      jamb.applyMatrix4(mat4);
+      portalFrameParts.push(jamb);
+    }
+    // Recessed lintel arch beam
+    const lintel = new THREE.BoxGeometry(spanW + 1.1, 1.3, 1.3).toNonIndexed();
+    mat4.makeTranslation(0, spanH + 0.55, zPos);
+    lintel.applyMatrix4(mat4);
+    portalFrameParts.push(lintel);
+    // Stepped stone threshold stairs leading into the Sietch shadow
+    const stair = new THREE.BoxGeometry(spanW, 0.55, 1.4).toNonIndexed();
+    mat4.makeTranslation(0, 1.35 + step * 0.45, zPos + 1.1);
+    stair.applyMatrix4(mat4);
+    portalFrameParts.push(stair);
+  }
+  // Inner flanking shadow piers framing deep dark threshold
+  for (const side of [-1, 1]) {
+    const pier = new THREE.BoxGeometry(1.4, 9.6, 4.5).toNonIndexed();
+    mat4.makeTranslation(side * 2.8, 4.8, -8.2);
+    pier.applyMatrix4(mat4);
+    portalFrameParts.push(pier);
+  }
+  const portalMasonry = new THREE.Mesh(mergeGeometries(portalFrameParts, false), portalRecessMat);
+  for (const p of portalFrameParts) p.dispose();
+  portalMasonry.castShadow = true;
+  portalMasonry.receiveShadow = true;
+  sietchGroup.add(portalMasonry);
+
+  const caveVoid = new THREE.Mesh(
+    new THREE.BoxGeometry(5.8, 10.6, 6.2),
+    new THREE.MeshStandardMaterial({ color: '#0d0706', roughness: 0.98 }),
   );
-  caveRecess.position.set(0, 6.2, -5.2);
-  sietchGroup.add(caveRecess);
+  caveVoid.position.set(0, 5.4, -8.8);
+  sietchGroup.add(caveVoid);
 
   // Warm amber Fremen torch slits lining terrace, portal, and upper rock galleries
   const torchParts = [];
@@ -443,13 +487,13 @@ export async function buildArrakisLandmarks({ textures, meta, sampleHeight, tier
   const plumeTex = createSpicePlumeTexture();
   const plumeMat = new THREE.PointsMaterial({
     map: plumeTex,
-    color: new THREE.Color('#ffbd6e'),
-    size: 5.8,
+    color: new THREE.Color('#dfb078'),
+    size: 7.4,
     sizeAttenuation: true,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.34,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   });
   const plumePoints = new THREE.Points(plumeGeo, plumeMat);
   plumePoints.frustumCulled = false;
@@ -475,7 +519,7 @@ export async function buildArrakisLandmarks({ textures, meta, sampleHeight, tier
       sietchLight.intensity = 185 * nightBoost;
       harvLight.intensity = 110 * nightBoost;
 
-      plumeMat.opacity = cfg.key === 'dusk' ? 0.92 : cfg.key === 'night' ? 0.85 : 0.74;
+      plumeMat.opacity = cfg.key === 'dusk' ? 0.42 : cfg.key === 'night' ? 0.28 : 0.32;
     },
     update(dt, elapsed) {
       // Gentle banner breeze at Arrakeen

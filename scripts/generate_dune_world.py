@@ -86,6 +86,7 @@ def generate_arrakis_terrain() -> None:
     n_broad = periodic_fbm(RES, octaves=5, base_freq=2, seed=108)
     n_med = periodic_fbm(RES, octaves=5, base_freq=6, seed=219)
     n_crag = 1.0 - np.abs(periodic_fbm(RES, octaves=6, base_freq=5, seed=331) * 2.0 - 1.0)
+    n_ridge_hi = 1.0 - np.abs(periodic_fbm(RES, octaves=5, base_freq=13, seed=559) * 2.0 - 1.0)
     n_fine = periodic_fbm(RES, octaves=4, base_freq=18, seed=447)
 
     # 1. Sweeping wind-sculpted Barchan & Star Dune ridges
@@ -143,17 +144,27 @@ def generate_arrakis_terrain() -> None:
         seg_d, _ = dist_to_segment(xx, zz, ax, az, bx, bz)
         d_wall = np.minimum(d_wall, seg_d)
 
-    # Irregular rock spur broadening & terraced sandstone strata
-    wall_width = 34.0 + (n_med - 0.5) * 18.0 + (n_broad - 0.5) * 14.0
-    wall_mask = 1.0 - smoothstep(10.0, wall_width, d_wall)
-    strata_steps = np.floor((n_crag * 5.5 + wall_mask * 3.0)) / 5.5
-    wall_height = 54.0 + (n_crag**1.35) * 34.0 + strata_steps * 14.0 + (n_broad - 0.4) * 18.0
+    # Craggy multi-octave ridge erosion, spurs & gullies so Shield Wall looks rugged, not smooth
+    d_wall_eroded = d_wall + (n_crag - 0.5) * 14.0 + (n_ridge_hi - 0.5) * 7.5
+    wall_width = 36.0 + (n_med - 0.5) * 20.0 + (n_broad - 0.5) * 14.0
+    wall_mask = 1.0 - smoothstep(7.0, wall_width, d_wall_eroded)
+    gully_carve = np.abs(np.sin(xx * 0.088 + zz * 0.082 + n_med * 3.4)) * 0.65 + n_ridge_hi * 0.35
+    strata_raw = n_crag * 4.2 + wall_mask * 2.6 + n_ridge_hi * 1.4
+    strata_steps = (np.floor(strata_raw) + smoothstep(0.35, 0.85, np.mod(strata_raw, 1.0))) / 5.5
+    wall_height = (
+        46.0
+        + (n_crag**1.35) * 32.0
+        + (n_ridge_hi**1.4) * 18.0
+        + strata_steps * 15.0
+        + (n_broad - 0.4) * 18.0
+        - (1.0 - gully_carve) * 11.0 * smoothstep(6.0, 26.0, d_wall_eroded)
+    )
 
-    # Habbanya Canyon Pass slicing NW->SE right through (-118, -94)
+    # Habbanya Canyon Pass slicing NW->SE right through (-118, -94) with craggy stepped canyon walls
     d_pass, pass_t = dist_to_segment(xx, zz, -164.0, -142.0, -74.0, -52.0)
-    pass_wobble = (n_med - 0.5) * 5.0
-    pass_carve = 1.0 - smoothstep(9.5, 22.0, d_pass + pass_wobble)
-    pass_floor = 18.0 + (n_fine - 0.5) * 1.4
+    pass_wobble = (n_med - 0.5) * 6.5 + (n_ridge_hi - 0.5) * 3.5
+    pass_carve = 1.0 - smoothstep(9.0, 24.0, d_pass + pass_wobble)
+    pass_floor = 18.0 + (n_fine - 0.5) * 1.5
 
     height = np.maximum(height, height * (1.0 - wall_mask) + wall_height * wall_mask)
     height = height * (1.0 - pass_carve * 0.94) + pass_floor * (pass_carve * 0.94)
@@ -169,11 +180,11 @@ def generate_arrakis_terrain() -> None:
     apron_plat = 1.0 - smoothstep(0.55, 1.15, d_apron)
     height = height * (1.0 - apron_plat * 0.85) + 13.2 * (apron_plat * 0.85)
 
-    # 4. Southern Sietch Tabr Rock Mesa at (102, 114)
-    # Towering sheer mesa massif at (114, 126) + carved cliff-fortress terrace at (96, 108)
+    # 4. Southern Sietch Tabr Rock Mesa at (102, 114) with craggy eroded buttresses
+    # Towering sheer mesa massif at (114, 126) + carved cliff-fortress terrace at (95, 107)
     d_mesa = np.sqrt(((xx - 114.0) / 42.0) ** 2 + ((zz - 126.0) / 40.0) ** 2)
-    mesa_mask = 1.0 - smoothstep(0.45, 1.08, d_mesa + (n_med - 0.5) * 0.16)
-    mesa_h = 47.0 + (n_crag**1.4) * 16.0 + (n_broad - 0.5) * 6.0
+    mesa_mask = 1.0 - smoothstep(0.40, 1.08, d_mesa + (n_med - 0.5) * 0.18 + (n_ridge_hi - 0.5) * 0.09)
+    mesa_h = 44.0 + (n_crag**1.35) * 16.0 + (n_ridge_hi**1.4) * 9.0 + (n_broad - 0.5) * 6.0
     height = np.maximum(height, height * (1.0 - mesa_mask) + mesa_h * mesa_mask)
 
     # Carved Sietch Tabr fortress ledge/amphitheater at (95, 107), y = 26.0m
