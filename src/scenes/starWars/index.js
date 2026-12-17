@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   MUSTAFAR_ATMOS_PRESETS,
   loadMustafarAtmosphereHDR,
+  createMustafarSkyMaterial,
   createMustafarWardMaterial,
 } from './shaders.js';
 import { loadMustafarTerrain } from './terrain.js';
@@ -66,12 +67,19 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
   let currentAtmoKey = MUSTAFAR_ATMOS_PRESETS[atmosphere] ? atmosphere : 'sunny';
   const atmoCfg = MUSTAFAR_ATMOS_PRESETS[currentAtmoKey];
   scene.fog = new THREE.FogExp2(atmoCfg.fogColor.getHex(), atmoCfg.fogDensity);
+  scene.background = atmoCfg.fogColor.clone();
 
   const initialHDR = await loadMustafarAtmosphereHDR(renderer, atmoCfg.envKey);
-  scene.background = initialHDR.background;
-  scene.backgroundIntensity = atmoCfg.bgIntensity;
   scene.environment = initialHDR.environment;
   scene.environmentIntensity = atmoCfg.envIntensity;
+
+  // Procedural Mustafar Volcanic Sky Dome (replaces HDRI background cleanly)
+  const skyMat = createMustafarSkyMaterial(atmoCfg);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(580, 48, 32), skyMat);
+  skyDome.renderOrder = -10;
+  skyDome.frustumCulled = false;
+  skyDome.position.set(24, 86, 138);
+  scene.add(skyDome);
 
   // 1. Lighting: Volcanic Hemisphere + Tight Directional Shadow Pass
   const hemiLight = new THREE.HemisphereLight(
@@ -150,20 +158,20 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
     {
       id: 'mining-refinery',
       label: 'Mining Refinery',
-      position: new THREE.Vector3(88, 28, 60),
-      target: new THREE.Vector3(58, 15, 34),
+      position: new THREE.Vector3(26, 36, 48),
+      target: new THREE.Vector3(58, 16, 34),
     },
     {
       id: 'canyon-dogfight',
       label: 'Canyon Dogfight',
-      position: new THREE.Vector3(-138, 24, 82),
-      target: new THREE.Vector3(-74, 18, 38),
+      position: new THREE.Vector3(-148, 38, 90),
+      target: new THREE.Vector3(-74, 22, 40),
     },
     {
       id: 'star-destroyer',
       label: 'Star Destroyer',
-      position: new THREE.Vector3(-14, 186, -48),
-      target: new THREE.Vector3(48, 178, -135),
+      position: new THREE.Vector3(-14, 204, -56),
+      target: new THREE.Vector3(50, 196, -148),
     },
     {
       id: 'sith-sanctum',
@@ -182,6 +190,19 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
 
     scene.fog.color.copy(cfg.fogColor);
     scene.fog.density = cfg.fogDensity;
+    if (scene.background?.isColor) {
+      scene.background.copy(cfg.fogColor);
+    }
+
+    skyMat.uniforms.uSunDir.value.copy(cfg.sunDir);
+    skyMat.uniforms.uSunColor.value.copy(cfg.sunColor);
+    skyMat.uniforms.uSkyZenith.value.copy(cfg.skyZenith);
+    skyMat.uniforms.uSkyHorizon.value.copy(cfg.skyHorizon);
+    skyMat.uniforms.uSkyCloud.value.copy(cfg.skyCloud);
+    skyMat.uniforms.uSkyUnderbelly.value.copy(cfg.skyUnderbelly);
+    skyMat.uniforms.uFogColor.value.copy(cfg.fogColor);
+    skyMat.uniforms.uLavaIntensity.value = cfg.lavaIntensity;
+    skyMat.uniforms.uStarVis.value = cfg.starVis;
 
     hemiLight.color.copy(cfg.hemiSky);
     hemiLight.groundColor.copy(cfg.hemiGround);
@@ -197,8 +218,6 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
 
     const hdr = await loadMustafarAtmosphereHDR(renderer, cfg.envKey);
     if (token !== atmoToken) return;
-    scene.background = hdr.background;
-    scene.backgroundIntensity = cfg.bgIntensity;
     scene.environment = hdr.environment;
     scene.environmentIntensity = cfg.envIntensity;
   }
@@ -211,7 +230,7 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
       centerZ: 0,
       maxRadius: boundaryRadius,
       minY: 5.0,
-      maxY: 225.0,
+      maxY: 245.0,
       groundClearance: 4.5,
       sampleGroundHeight: terrain.sampleHeight,
     },
@@ -224,6 +243,8 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
       applyAtmosphere(nextKey);
     },
     update(dt, elapsed, camera) {
+      skyMat.uniforms.uTime.value = elapsed;
+      skyDome.position.copy(camera.position);
       wardMat.uniforms.uTime.value = elapsed;
 
       const distXZ = Math.hypot(camera.position.x, camera.position.z);

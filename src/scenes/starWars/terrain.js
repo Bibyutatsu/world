@@ -210,7 +210,7 @@ export async function loadMustafarTerrain({ textures, tier, atmoCfg }) {
       metalness: 0.08,
     });
 
-    const maxRocks = 145;
+    const maxRocks = 130;
     const rockInst = new THREE.InstancedMesh(rockGeo, basaltRockMat, maxRocks);
     rockInst.castShadow = true;
     rockInst.receiveShadow = true;
@@ -224,33 +224,47 @@ export async function loadMustafarTerrain({ textures, tier, atmoCfg }) {
     const dummy = new THREE.Object3D();
     let placed = 0;
     let tries = 0;
-    while (placed < maxRocks && tries < 3200) {
+    while (placed < maxRocks && tries < 4200) {
       tries++;
       const angle = rand() * Math.PI * 2;
-      const rad = 22 + Math.sqrt(rand()) * 175;
+      const rad = 22 + Math.sqrt(rand()) * 170;
       const x = Math.cos(angle) * rad;
       const z = Math.sin(angle) * rad;
       const y = sampleHeight(x, z);
 
-      if (y < 0.5 || y > 52.0) continue;
-      // Keep Fortress Vader plateau & landing pad clear
-      if (Math.hypot(x + 30, z + 68) < 30) continue;
-      if (Math.hypot(x + 4, z + 52) < 16) continue;
-      // Keep waterfall face clear
-      if (Math.hypot(x + 16, z + 35) < 14) continue;
-      // Keep Mining Refinery banks clear
-      if (Math.hypot(x - 58, z - 34) < 26) continue;
+      // Moderate/low talus slopes only — never on sheer canyon walls or high cliff lips
+      if (y < 0.8 || y > 34.0) continue;
+      // Keep Fortress Vader plateau, landing pad, and waterfall cliff clear
+      if (Math.hypot(x + 30, z + 68) < 36) continue;
+      if (Math.hypot(x + 4, z + 52) < 20) continue;
+      if (x > -34 && x < 4 && z > -52 && z < -18) continue;
+      // Keep Mining Refinery banks & 3/4 approach corridor clear
+      if (Math.hypot(x - 58, z - 34) < 30) continue;
+      // Keep Canyon Dogfight foreground unobstructed
+      if (x > -165 && x < -105 && z > 62 && z < 105) continue;
 
-      const slope =
-        Math.abs(sampleHeight(x + 2.5, z) - sampleHeight(x - 2.5, z)) +
-        Math.abs(sampleHeight(x, z + 2.5) - sampleHeight(x, z - 2.5));
-      if (slope < 1.3 && Math.hypot(x - 27, z - 23) > 10) continue;
+      const d = 2.6;
+      const hE = sampleHeight(x + d, z);
+      const hW = sampleHeight(x - d, z);
+      const hN = sampleHeight(x, z + d);
+      const hS = sampleHeight(x, z - d);
+      const minN = Math.min(hE, hW, hN, hS);
+      const maxDiff = Math.max(
+        Math.abs(hE - y),
+        Math.abs(hW - y),
+        Math.abs(hN - y),
+        Math.abs(hS - y),
+      );
+      // Reject sheer vertical cliffs & sharp drop-off lips so boulders stay firmly embedded
+      if (maxDiff < 0.55 || maxDiff > 4.2) continue;
+      if (y - minN > 3.2) continue;
 
-      const sx = 2.0 + rand() * 3.8;
-      const sy = 1.8 + rand() * 3.8;
-      const sz = 2.0 + rand() * 3.8;
-      dummy.position.set(x, y - sy * 0.35, z);
-      dummy.rotation.set((rand() - 0.5) * 0.45, rand() * Math.PI * 2, (rand() - 0.5) * 0.45);
+      const sx = 1.9 + rand() * 3.2;
+      const sy = 1.6 + rand() * 2.8;
+      const sz = 1.9 + rand() * 3.2;
+      const anchorY = Math.min(y, minN + sy * 0.25) - sy * 0.62;
+      dummy.position.set(x, anchorY, z);
+      dummy.rotation.set((rand() - 0.5) * 0.35, rand() * Math.PI * 2, (rand() - 0.5) * 0.35);
       dummy.scale.set(sx, sy, sz);
       dummy.updateMatrix();
       rockInst.setMatrixAt(placed, dummy.matrix);
