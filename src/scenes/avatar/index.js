@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   AVATAR_ATMOS_PRESETS,
   createAvatarEnvLoader,
+  createPandoraSkyDome,
   createPandoraWaterMaterial,
   createPolyphemusSystem,
   createBoundaryWardMaterial,
@@ -89,8 +90,7 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
 
   const envLoader = createAvatarEnvLoader(renderer);
   const initialHDR = await envLoader.load(atmoCfg.envKey);
-  scene.background = initialHDR.background;
-  scene.backgroundIntensity = atmoCfg.bgIntensity;
+  scene.background = atmoCfg.fogColor.clone();
   scene.environment = initialHDR.environment;
   scene.environmentIntensity = atmoCfg.envIntensity;
 
@@ -118,7 +118,10 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
   sunLight.shadow.camera.updateProjectionMatrix();
   scene.add(sunLight.target, sunLight);
 
-  // 2. Polyphemus Gas Giant, Twin Moons & Pandora Starfield
+  // 2. Procedural Pandora Sky Dome, Polyphemus Gas Giant, Twin Moons & Starfield
+  const skyDome = createPandoraSkyDome(atmoCfg);
+  scene.add(skyDome.mesh);
+
   const polyphemus = createPolyphemusSystem(atmoCfg, tier.starCount || 1400);
   scene.add(polyphemus.group);
 
@@ -192,8 +195,8 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
     {
       id: 'arch-falls',
       label: 'Floating Arch & Falls',
-      position: new THREE.Vector3(-46, 36, 12),
-      target: new THREE.Vector3(-96, 34, -46),
+      position: new THREE.Vector3(-52, 21, -12),
+      target: new THREE.Vector3(-104, 22, -54),
     },
     {
       id: 'sacred-lagoon',
@@ -255,6 +258,8 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
     waterMat.uniforms.uFogDensity.value = cfg.fogDensity;
     waterMat.uniforms.uBioGlow.value = cfg.bioGlow;
 
+    scene.background = cfg.fogColor.clone();
+    skyDome.setAtmosphere(cfg);
     polyphemus.setAtmosphere(cfg);
     terrain.setAtmosphere(cfg);
     islands.setAtmosphere(cfg);
@@ -262,8 +267,6 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
 
     const hdr = await envLoader.load(cfg.envKey);
     if (token !== atmoToken) return;
-    scene.background = hdr.background;
-    scene.backgroundIntensity = cfg.bgIntensity;
     scene.environment = hdr.environment;
     scene.environmentIntensity = cfg.envIntensity;
   }
@@ -301,6 +304,7 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
       const prox = THREE.MathUtils.clamp((distXZ - boundaryRadius * 0.88) / (boundaryRadius * 0.12), 0, 1);
       wardMat.uniforms.uProximity.value = prox;
 
+      skyDome.update(elapsed);
       polyphemus.update(elapsed);
       terrain.update(dt, elapsed);
       islands.update(dt, elapsed);

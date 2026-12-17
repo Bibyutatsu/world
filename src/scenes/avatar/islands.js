@@ -241,7 +241,7 @@ export async function buildPandoraIslands({ textures, sampleHeight, meta, tier, 
     { start: new THREE.Vector3(50, 84.5, -74), end: new THREE.Vector3(41, -0.6, -63), width: 10.5, radius: 14 },
     { start: new THREE.Vector3(64, 50.8, -14), end: new THREE.Vector3(56, -0.6, -10), width: 8.5, radius: 12 },
     { start: new THREE.Vector3(64, 54.5, 62), end: new THREE.Vector3(55, -0.6, 52), width: 8.2, radius: 11 },
-    { start: new THREE.Vector3(-114, 26.5, -52), end: new THREE.Vector3(-95, -0.6, -45), width: 7.4, radius: 10 },
+    { start: new THREE.Vector3(-126, 36.0, -52), end: new THREE.Vector3(-106, -0.6, -58), width: 8.0, radius: 11 },
   ];
 
   const waterfallMat = createWaterfallMaterial(atmoCfg);
@@ -489,7 +489,7 @@ export async function buildPandoraIslands({ textures, sampleHeight, meta, tier, 
 
     // Exclude Tree of Souls inner sacred dais & Stone Arch span
     if (Math.hypot(x - treeOrigin.x, z - treeOrigin.z) < 24) continue;
-    if (Math.hypot(x + 104, z + 42) < 22) continue;
+    if (Math.hypot(x + 104, z + 54) < 22) continue;
 
     // Keep SE overview sightline slightly more open near lagoon shore
     if (x > -20 && x < 48 && z > 85 && z < 165 && rand() < 0.65) continue;

@@ -512,54 +512,121 @@ def generate_pandora_fern_texture(size: int = 512) -> None:
 
 
 def generate_pandora_canopy_texture(size: int = 512) -> None:
-    """Exotic Pandora layered umbrella-canopy tree card with hanging blossoms (RGBA)."""
+    """Organic multi-layered Pandora rainforest tree card (gnarled mossy bark + feathery bough clusters)."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     rng = np.random.default_rng(509)
 
     cx, by = size * 0.5, size * 0.99
-    # Pale gnarled twisted spirit-trunk splitting into wide umbrella boughs
-    draw.polygon(
-        [(cx - 18, by), (cx + 18, by), (cx + 7, size * 0.36), (cx - 7, size * 0.36)],
-        fill=(112, 104, 98, 255),
-    )
 
-    tiers = [
-        (size * 0.46, size * 0.38, 1.05),
-        (size * 0.30, size * 0.46, 1.00),
-        (size * 0.15, size * 0.38, 0.90),
+    # 1. Gnarled mossy rainforest trunk (#4a3b2e base) + diverging crooked limbs
+    trunk_pts = [
+        (cx - 17, by),
+        (cx + 17, by),
+        (cx + 11, size * 0.72),
+        (cx + 7, size * 0.44),
+        (cx - 7, size * 0.44),
+        (cx - 12, size * 0.72),
     ]
-    for cy_t, span_w, scale_f in tiers:
-        for side in (-1, 1):
-            bx = cx + side * span_w * rng.uniform(0.75, 1.05)
-            by_b = cy_t - rng.uniform(6, 22)
-            draw.line([(cx, cy_t + 36), (bx, by_b)], fill=(104, 96, 92, 255), width=max(3, int(7 * scale_f)))
+    draw.polygon(trunk_pts, fill=(74, 59, 46, 255))
+    # Textured bark fissures & damp moss streaks on trunk
+    for _ in range(18):
+        bx = cx + rng.uniform(-11, 11)
+        by0 = rng.uniform(size * 0.48, size * 0.96)
+        by1 = by0 - rng.uniform(22, 68)
+        is_moss = rng.random() < 0.38
+        bcol = (46, 76, 44, 255) if is_moss else (52, 41, 31, 255)
+        draw.line([(bx, by0), (bx + rng.uniform(-4, 4), by1)], fill=bcol, width=int(rng.uniform(2, 4)))
 
-        # Wide layered rainforest canopy pads
-        for _ in range(54):
-            dx = rng.uniform(-span_w, span_w)
-            dy = rng.uniform(-28, 22) * scale_f
-            rx = rng.uniform(26, 54) * scale_f
-            ry = rng.uniform(13, 28) * scale_f
-            ao = 0.68 + 0.35 * (1.0 - abs(dy) / 32.0)
-            shade = rng.uniform(-12, 22)
+    # Crooked primary boughs reaching outward into organic asymmetric crown
+    boughs = [
+        ((cx, size * 0.54), (size * 0.16, size * 0.42)),
+        ((cx, size * 0.50), (size * 0.84, size * 0.40)),
+        ((cx, size * 0.44), (size * 0.22, size * 0.28)),
+        ((cx, size * 0.42), (size * 0.78, size * 0.26)),
+        ((cx, size * 0.38), (size * 0.36, size * 0.17)),
+        ((cx, size * 0.36), (size * 0.66, size * 0.16)),
+        ((cx, size * 0.34), (size * 0.50, size * 0.11)),
+    ]
+    for (x0, y0), (x1, y1) in boughs:
+        mx = (x0 + x1) * 0.5 + rng.uniform(-14, 14)
+        my = (y0 + y1) * 0.5 + rng.uniform(-10, 12)
+        draw.line([(x0, y0), (mx, my), (x1, y1)], fill=(68, 54, 42, 255), width=6)
+
+    # Organic bough sub-clusters (asymmetric irregular positions, NO geometric discs)
+    clusters = [
+        (size * 0.19, size * 0.43, 62, 0.76),
+        (size * 0.81, size * 0.41, 64, 0.76),
+        (size * 0.34, size * 0.45, 58, 0.72),
+        (size * 0.66, size * 0.44, 60, 0.72),
+        (size * 0.50, size * 0.41, 68, 0.68),
+        (size * 0.25, size * 0.29, 72, 0.90),
+        (size * 0.75, size * 0.28, 74, 0.90),
+        (size * 0.46, size * 0.30, 76, 0.86),
+        (size * 0.58, size * 0.27, 70, 0.88),
+        (size * 0.37, size * 0.18, 66, 1.00),
+        (size * 0.64, size * 0.17, 65, 1.00),
+        (size * 0.50, size * 0.13, 64, 1.06),
+    ]
+
+    def draw_leaf_spray(px: float, py: float, base_ang: float, length: float, col: tuple[int, int, int, int]) -> None:
+        ex = px + math.cos(base_ang) * length
+        ey = py + math.sin(base_ang) * length
+        perp_x = -math.sin(base_ang) * (length * 0.26)
+        perp_y = math.cos(base_ang) * (length * 0.26)
+        mx = px + math.cos(base_ang) * (length * 0.45)
+        my = py + math.sin(base_ang) * (length * 0.45)
+        draw.polygon([(px, py), (mx + perp_x, my + perp_y), (ex, ey), (mx - perp_x, my - perp_y)], fill=col)
+
+    # Pass 1: Deep shadowed interior foliage sprays for rich AO depth
+    for kx, ky, rad, light_bias in clusters:
+        for _ in range(56):
+            ang = rng.uniform(0, math.tau)
+            dist = (rng.random() ** 0.7) * rad * 0.78
+            px = kx + math.cos(ang) * dist
+            py = ky + math.sin(ang) * dist * 0.68
+            leaf_ang = ang + rng.uniform(-0.7, 0.7)
+            llen = rng.uniform(18, 34)
+            shade = rng.uniform(-6, 10)
             col = (
-                int(np.clip((20 + shade * 0.5) * ao, 10, 62)),
-                int(np.clip((94 + shade * 1.4) * ao, 38, 170)),
-                int(np.clip((78 + shade * 1.3) * ao, 34, 155)),
+                int(np.clip((14 + shade * 0.4) * light_bias, 8, 42)),
+                int(np.clip((52 + shade) * light_bias, 22, 92)),
+                int(np.clip((44 + shade * 0.8) * light_bias, 18, 82)),
                 255,
             )
-            draw.ellipse([(cx + dx - rx, cy_t + dy - ry), (cx + dx + rx, cy_t + dy + ry)], fill=col)
+            draw_leaf_spray(px, py, leaf_ang, llen, col)
 
-        # Hanging bioluminescent tendrils & teal/violet canopy blossoms
-        for _ in range(18):
-            vx = cx + rng.uniform(-span_w * 0.9, span_w * 0.9)
-            vy = cy_t + rng.uniform(4, 16)
-            vlen = rng.uniform(18, 48) * scale_f
-            is_magenta = rng.random() < 0.35
-            vcol = (210, 95, 240, 245) if is_magenta else (85, 235, 230, 245)
-            draw.line([(vx, vy), (vx + rng.uniform(-4, 4), vy + vlen)], fill=vcol, width=2)
-            draw.ellipse([(vx - 3, vy + vlen - 3), (vx + 3, vy + vlen + 3)], fill=vcol)
+    # Pass 2: Feathery outer tropical emerald & jade frond sprays breaking up silhouette
+    for kx, ky, rad, light_bias in clusters:
+        for _ in range(52):
+            ang = rng.uniform(0, math.tau)
+            dist = (0.32 + 0.72 * rng.random()) * rad
+            px = kx + math.cos(ang) * dist * 0.88
+            py = ky + math.sin(ang) * dist * 0.58
+            leaf_ang = ang * 0.65 - math.pi * 0.15 + rng.uniform(-0.9, 0.9)
+            llen = rng.uniform(16, 32)
+            ao = (0.78 + 0.35 * light_bias) * (0.85 + 0.3 * (1.0 - max(0.0, math.sin(ang))))
+            shade = rng.uniform(-12, 22)
+            col = (
+                int(np.clip((20 + shade * 0.55) * ao, 10, 68)),
+                int(np.clip((98 + shade * 1.45) * ao, 42, 168)),
+                int(np.clip((74 + shade * 1.25) * ao, 32, 148)),
+                255,
+            )
+            draw_leaf_spray(px, py, leaf_ang, llen, col)
+
+    # Pass 3: Delicate hanging moss wisps & tiny bioluminescent tip buds
+    for kx, ky, rad, _ in clusters:
+        for _ in range(5):
+            vx = kx + rng.uniform(-rad * 0.75, rad * 0.75)
+            vy = ky + rng.uniform(2, rad * 0.32)
+            vlen = rng.uniform(12, 32)
+            ex = vx + rng.uniform(-4, 4)
+            ey = vy + vlen
+            draw.line([(vx, vy), (ex, ey)], fill=(38, 86, 62, 240), width=1)
+            is_mag = rng.random() < 0.35
+            bcol = (220, 105, 245, 250) if is_mag else (90, 240, 235, 250)
+            draw.ellipse([(ex - 2.2, ey - 2.2), (ex + 2.2, ey + 2.2)], fill=bcol)
 
     img.save(TEX_DIR / "pandora_canopy.png", optimize=True)
 

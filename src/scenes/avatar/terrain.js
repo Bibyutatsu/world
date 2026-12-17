@@ -120,7 +120,7 @@ export async function loadPandoraTerrain({ textures, atmoCfg }) {
   group.add(terrainMesh);
 
   // =========================================================================
-  // NATURAL STONE ARCH SPANNING THE NW GORGE RIVER (-132, -62) -> (-76, -18)
+  // NATURAL STONE ARCH BRIDGING THE NW GORGE RIVER (-126, -28) -> (-88, -80)
   // =========================================================================
   const archMat = new THREE.MeshStandardMaterial({
     map: textures.mossrockAlbedo,
@@ -134,11 +134,11 @@ export async function loadPandoraTerrain({ textures, atmoCfg }) {
   archUniforms.uBioGlow.value = atmoCfg.bioGlow;
 
   const archCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-135, 10, -64),
-    new THREE.Vector3(-124, 28, -56),
-    new THREE.Vector3(-106, 42, -43),
-    new THREE.Vector3(-89, 32, -29),
-    new THREE.Vector3(-76, 4, -18),
+    new THREE.Vector3(-128, 18, -26),
+    new THREE.Vector3(-115, 37, -41),
+    new THREE.Vector3(-102, 43, -55),
+    new THREE.Vector3(-92, 33, -68),
+    new THREE.Vector3(-88, 10, -81),
   ]);
   const archGeo = new THREE.TubeGeometry(archCurve, 44, 5.2, 14, false);
   // Sculpt craggy stratified rock irregularities along the arch spine
