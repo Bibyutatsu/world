@@ -24,7 +24,7 @@ LAVA_LEVEL = 0.0
 FORTRESS_POS = (-30.0, 46.0, -68.0)
 WATERFALL_POS = (-16.0, 43.2, -41.0)
 REFINERY_POS = (58.0, 13.5, 34.0)
-STAR_DESTROYER_POS = (55.0, 178.0, -145.0)
+STAR_DESTROYER_POS = (55.0, 196.0, -155.0)
 
 
 def periodic_fbm(size: int, octaves: int = 6, base_freq: int = 4, seed: int = 77) -> np.ndarray:

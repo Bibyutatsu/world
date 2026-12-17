@@ -246,29 +246,30 @@ export function buildMustafarCitadel({ textures, atmoCfg }) {
 
   const fortBatch = new GeometryBatcher();
 
-  // Deep cliff-gripping stepped armored base & subterranean retaining buttresses
+  // Deep cliff-gripping stepped armored bedrock plinths (penetrating down to y = 8..10)
+  fortBatch.add('obsidian', createTaperedBlock(42, 26, 48, 34), fx, fy - 36, fz, 0, 0, 0, 6.0);
   fortBatch.add('obsidian', createTaperedBlock(34, 24, 24, 26), fx, fy - 12, fz, 0, 0, 0, 6.0);
   fortBatch.add('obsidian', createTaperedBlock(24, 18, 16, 20), fx, fy + 8, fz, 0, 0, 0, 5.5);
 
-  // Sloped front cliff retaining bastions plunging down toward the magma lake edge
+  // Sloped front cliff retaining bastions plunging deep into the magma lake bedrock (y = -6..58)
   for (const side of [-1, 1]) {
     fortBatch.add(
       'obsidian',
-      createTaperedBlock(10.5, 6.2, 34, 14),
+      createTaperedBlock(13.0, 6.8, 64, 18),
       fx + side * 12.5,
-      fy - 22,
+      fy - 52,
       fz + 13.5,
-      -0.18,
+      -0.14,
       side * 0.22,
       0,
       5.5,
     );
-    // Flanking angular lower wing bastions
+    // Flanking angular lower wing bastions grounded into side rock
     fortBatch.add(
       'obsidian',
-      createTaperedBlock(11, 5.5, 22, 16),
+      createTaperedBlock(12.5, 5.5, 36, 18),
       fx + side * 16.5,
-      fy - 2,
+      fy - 16,
       fz + 2.5,
       0,
       side * 0.35,
@@ -341,9 +342,11 @@ export function buildMustafarCitadel({ textures, atmoCfg }) {
   fortBatch.add('crimson', new THREE.BoxGeometry(1.1, 12, 0.8), fx, fy + 8, fz + 9.8, 0, 0, 0, 0);
 
   // Causeway bridge arching across the Lava Waterfall feeder stream (x = -16) to the Landing Pad (-4, -52)
-  fortBatch.add('obsidian', new THREE.BoxGeometry(24, 2.4, 6.5), -17.5, fy - 0.6, -56, 0, -0.34, 0, 4.5);
-  // Pier anchoring landing pad side into cliff wall
-  fortBatch.add('steel', new THREE.BoxGeometry(4.2, 18, 5.2), -7.5, fy - 9.5, -53.5, 0, 0, 0.28, 4.0);
+  fortBatch.add('obsidian', new THREE.BoxGeometry(24, 2.8, 6.8), -17.5, fy - 0.8, -56, 0, -0.34, 0, 4.5);
+  // Deep bedrock support piers & angled cantilevered struts anchoring the landing pad into cliff rock
+  fortBatch.add('obsidian', createTaperedBlock(9.5, 6.8, 44, 9.5), -9.0, fy - 42, -55.0, 0, -0.34, 0, 5.0);
+  fortBatch.add('steel', new THREE.BoxGeometry(4.8, 34, 5.6), -7.2, fy - 17.5, -53.2, 0, -0.34, 0.22, 4.0);
+  fortBatch.add('steel', new THREE.BoxGeometry(15.0, 2.6, 5.0), -8.5, fy - 3.6, -53.2, 0, -0.34, 0.36, 4.0);
 
   // Cantilevered Imperial Landing Platform at (-4, 45.2, -52)
   const padX = -4;
@@ -516,61 +519,69 @@ export function buildMustafarCitadel({ textures, atmoCfg }) {
   group.add(refGroup);
 
   // =========================================================================
-  // 3. HIGH-ORBIT IMPERIAL STAR DESTROYER (55, 178, -145)
+  // 3. HIGH-ORBIT IMPERIAL STAR DESTROYER (55, 196, -155)
   // =========================================================================
   const sdGroup = new THREE.Group();
-  sdGroup.position.set(55, 178, -145);
+  sdGroup.position.set(55, 196, -155);
   // Aim dagger prow dramatically across the caldera toward Fortress Vader & central lake
-  sdGroup.rotation.set(0.08, 0.42, -0.05, 'YXZ');
+  sdGroup.rotation.set(0.06, 0.44, -0.05, 'YXZ');
 
   const sdBatch = new GeometryBatcher();
 
-  // Primary massive dagger hull (~116m long, 66m wide)
-  sdBatch.add('sdHull', createWedgeHullGeo(116, 33, 6.2, 4.8), 0, 0, 0, 0, 0, 0, 8.0);
+  // Primary massive dagger hull (~124m long, 68m wide) with recessed equatorial trench
+  sdBatch.add('sdHull', createWedgeHullGeo(124, 34, 6.6, 0.25), 0, 0.65, 0, 0, 0, 0, 8.0);
+  sdBatch.add('sdHull', createWedgeHullGeo(124, 34, 0.25, 5.2), 0, -0.65, 0, 0, 0, 0, 8.0);
+  // Recessed beveled mechanical equatorial trench core & flanking ribs
+  sdBatch.add('steel', createWedgeHullGeo(118, 31.6, 0.95, 0.95), 0, 0.0, 0.8, 0, 0, 0, 7.0);
 
-  // Recessed equatorial trench rim plates (dorsal & ventral gap shadow band)
-  sdBatch.add('steel', createWedgeHullGeo(110, 30.8, 1.2, 1.2), 0, 0.0, 0.4, 0, 0, 0, 7.0);
+  // 3-Tier Layered Terraced Triangular Dorsal Superstructures
+  sdBatch.add('sdHull', createWedgeHullGeo(64, 18.5, 3.8, 0.2), 0, 3.9, 22, 0, 0, 0, 6.0);
+  sdBatch.add('sdHull', createWedgeHullGeo(46, 13.5, 3.4, 0.2), 0, 7.3, 27, 0, 0, 0, 6.0);
+  sdBatch.add('sdHull', createWedgeHullGeo(30, 9.0, 3.0, 0.2), 0, 10.4, 31, 0, 0, 0, 5.5);
+  sdBatch.add('steel', new THREE.BoxGeometry(12.2, 2.2, 22), 0, 12.6, 35, 0, 0, 0, 5.5);
 
-  // 3-Tier Stepped Dorsal Command Superstructure
-  sdBatch.add('sdHull', createWedgeHullGeo(54, 15.5, 3.6, 0.2), 0, 4.2, 22, 0, 0, 0, 6.0);
-  sdBatch.add('sdHull', createWedgeHullGeo(36, 10.5, 3.2, 0.2), 0, 7.6, 26, 0, 0, 0, 6.0);
-  sdBatch.add('sdHull', new THREE.BoxGeometry(11.5, 3.4, 22), 0, 11.2, 32, 0, 0, 0, 6.0);
-
-  // Towering Bridge Neck & Wide Command Bridge Module
-  sdBatch.add('sdHull', createTaperedBlock(7.5, 5.4, 9.2, 5.2), 0, 12.6, 35.5, 0, 0, 0, 5.0);
-  sdBatch.add('sdHull', new THREE.BoxGeometry(19.5, 3.6, 5.8), 0, 22.8, 35.5, 0, 0, 0, 5.0);
-
-  // Iconic Twin Geodesic Deflector Shield Domes (ISD-72) + Targeting Mast
+  // Dorsal spine armor ridge & paired heavy turbolaser barbettes along superstructure flanks
+  sdBatch.add('sdHull', new THREE.BoxGeometry(3.2, 1.4, 58), 0, 3.5, -14, 0, 0, 0, 5.0);
   for (const side of [-1, 1]) {
-    sdBatch.add('sdHull', new THREE.CylinderGeometry(1.15, 1.4, 1.4, 10), side * 5.8, 25.1, 35.5, 0, 0, 0, 4.0);
-    sdBatch.add('sdHull', new THREE.IcosahedronGeometry(1.85, 1), side * 5.8, 26.8, 35.5, 0, 0, 0, 4.0);
+    for (let t = 0; t < 4; t++) {
+      sdBatch.add('steel', new THREE.BoxGeometry(2.1, 1.4, 2.8), side * (12.8 - t * 1.4), 7.2, 18 + t * 7.5, 0, 0, 0, 4.0);
+    }
   }
-  sdBatch.add('steel', new THREE.BoxGeometry(5.6, 1.1, 1.1), 0, 26.2, 35.5, 0, 0, 0, 4.0);
-  sdBatch.add('steel', new THREE.BoxGeometry(0.45, 3.2, 0.45), 0, 27.6, 35.5, 0, 0, 0, 4.0);
 
-  // Stern Engine Cowling Bay (+Z = +58)
-  sdBatch.add('steel', new THREE.BoxGeometry(28, 6.2, 4.2), 0, 0.8, 56.8, 0, 0, 0, 5.0);
+  // Refined Raked Command Bridge Tower Neck + Wide Bridge Wing + Deflector Shield Globes
+  sdBatch.add('sdHull', createTaperedBlock(7.8, 5.0, 10.8, 5.4), 0, 13.0, 39.5, -0.14, 0, 0, 5.0);
+  sdBatch.add('sdHull', new THREE.BoxGeometry(21.0, 3.6, 5.8), 0, 24.4, 40.4, 0, 0, 0, 5.0);
+
+  for (const side of [-1, 1]) {
+    sdBatch.add('steel', new THREE.CylinderGeometry(1.2, 1.55, 1.6, 8), side * 6.4, 26.8, 40.4, 0, Math.PI / 8, 0, 4.0);
+    sdBatch.add('sdHull', new THREE.IcosahedronGeometry(2.05, 2), side * 6.4, 28.6, 40.4, 0, 0, 0, 4.0);
+  }
+  sdBatch.add('steel', new THREE.BoxGeometry(6.2, 1.2, 1.2), 0, 27.6, 40.4, 0, 0, 0, 4.0);
+  sdBatch.add('steel', new THREE.BoxGeometry(0.45, 3.6, 0.45), 0, 29.2, 40.4, 0, 0, 0, 4.0);
+
+  // Recessed Stern Engine Cowling Bay (+Z = +62) with 3 Primary + 4 Secondary Circular Ion Nozzles
+  sdBatch.add('steel', new THREE.BoxGeometry(30, 7.0, 4.6), 0, 0.6, 60.4, 0, 0, 0, 5.0);
 
   const mainEngineOffsets = [
-    [0, 1.0, 58.6, 3.3],
-    [-9.2, 0.8, 58.6, 3.1],
-    [9.2, 0.8, 58.6, 3.1],
-    [-4.6, 3.4, 58.6, 1.5],
-    [4.6, 3.4, 58.6, 1.5],
-    [-4.6, -1.6, 58.6, 1.5],
-    [4.6, -1.6, 58.6, 1.5],
+    [0, 0.8, 62.6, 3.5],
+    [-9.8, 0.6, 62.6, 3.3],
+    [9.8, 0.6, 62.6, 3.3],
+    [-4.9, 3.6, 62.6, 1.6],
+    [4.9, 3.6, 62.6, 1.6],
+    [-4.9, -2.0, 62.6, 1.6],
+    [4.9, -2.0, 62.6, 1.6],
   ];
   for (const [ex, ey, ez, er] of mainEngineOffsets) {
-    sdBatch.add('steel', new THREE.CylinderGeometry(er * 1.12, er * 0.92, 2.8, 12), ex, ey, ez - 0.6, Math.PI / 2, 0, 0, 4.0);
-    sdBatch.add('cyan', new THREE.CylinderGeometry(er * 0.86, er * 0.86, 0.5, 12), ex, ey, ez + 0.65, Math.PI / 2, 0, 0, 0);
+    sdBatch.add('steel', new THREE.CylinderGeometry(er * 1.18, er * 0.96, 3.2, 16), ex, ey, ez - 0.6, Math.PI / 2, 0, 0, 4.0);
+    sdBatch.add('cyan', new THREE.CylinderGeometry(er * 0.88, er * 0.88, 0.55, 16), ex, ey, ez + 0.72, Math.PI / 2, 0, 0, 0);
   }
 
   // Emissive Micro-Window Strips along Command Bridge, Superstructure Decks & Hangar Bay
-  sdBatch.add('sdWin', new THREE.BoxGeometry(17.8, 1.3, 6.0), 0, 22.8, 35.5, 0, 0, 0, 0);
-  sdBatch.add('sdWin', new THREE.BoxGeometry(12.2, 1.8, 22.4), 0, 11.2, 32.0, 0, 0, 0, 0);
-  sdBatch.add('sdWin', new THREE.BoxGeometry(21.4, 1.4, 34.0), 0, 8.2, 26.5, 0, 0, 0, 0);
+  sdBatch.add('sdWin', new THREE.BoxGeometry(19.2, 1.25, 6.0), 0, 24.4, 40.4, 0, 0, 0, 0);
+  sdBatch.add('sdWin', new THREE.BoxGeometry(12.6, 1.5, 22.4), 0, 12.6, 35.0, 0, 0, 0, 0);
+  sdBatch.add('sdWin', new THREE.BoxGeometry(19.0, 1.2, 26.0), 0, 8.6, 30.0, 0, 0, 0, 0);
   // Ventral Hangar Bay glowing opening
-  sdBatch.add('sdWin', new THREE.BoxGeometry(8.5, 0.6, 12.0), 0, -2.5, 8.0, 0, 0, 0, 0);
+  sdBatch.add('sdWin', new THREE.BoxGeometry(9.0, 0.6, 13.0), 0, -3.1, 10.0, 0, 0, 0, 0);
 
   for (const [bKey, mat, cs, rs] of [
     ['sdHull', sdHullMat, true, true],

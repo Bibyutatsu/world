@@ -15,15 +15,18 @@ export const MUSTAFAR_ATMOS_PRESETS = {
     fogColor: new THREE.Color('#4a2414'),
     fogDensity: 0.00095,
     envIntensity: 1.05,
-    bgIntensity: 0.88,
-    lavaIntensity: 1.28,
+    lavaIntensity: 1.32,
     sanctumGlow: 1.55,
     beamGlow: 1.65,
-    sdGlow: 1.3,
+    sdGlow: 1.35,
     emberBoost: 1.0,
     starVis: 0.0,
     mistColor: new THREE.Color('#b86e42'),
     mistOpacity: 0.11,
+    skyZenith: new THREE.Color('#1f120f'),
+    skyHorizon: new THREE.Color('#b34b19'),
+    skyCloud: new THREE.Color('#38201a'),
+    skyUnderbelly: new THREE.Color('#ff7222'),
   },
   dusk: {
     key: 'dusk',
@@ -38,15 +41,18 @@ export const MUSTAFAR_ATMOS_PRESETS = {
     fogColor: new THREE.Color('#280c08'),
     fogDensity: 0.0014,
     envIntensity: 0.82,
-    bgIntensity: 0.72,
-    lavaIntensity: 1.85,
+    lavaIntensity: 1.88,
     sanctumGlow: 2.35,
     beamGlow: 2.15,
-    sdGlow: 2.0,
+    sdGlow: 2.05,
     emberBoost: 1.5,
     starVis: 0.22,
     mistColor: new THREE.Color('#8f391f'),
     mistOpacity: 0.18,
+    skyZenith: new THREE.Color('#110609'),
+    skyHorizon: new THREE.Color('#9c240c'),
+    skyCloud: new THREE.Color('#261011'),
+    skyUnderbelly: new THREE.Color('#ff4412'),
   },
   night: {
     key: 'night',
@@ -61,7 +67,6 @@ export const MUSTAFAR_ATMOS_PRESETS = {
     fogColor: new THREE.Color('#0c0608'),
     fogDensity: 0.00132,
     envIntensity: 0.5,
-    bgIntensity: 0.52,
     lavaIntensity: 2.45,
     sanctumGlow: 3.4,
     beamGlow: 2.85,
@@ -70,6 +75,10 @@ export const MUSTAFAR_ATMOS_PRESETS = {
     starVis: 0.95,
     mistColor: new THREE.Color('#3b2022'),
     mistOpacity: 0.12,
+    skyZenith: new THREE.Color('#040308'),
+    skyHorizon: new THREE.Color('#3b0e08'),
+    skyCloud: new THREE.Color('#100a0e'),
+    skyUnderbelly: new THREE.Color('#d42b0a'),
   },
   mist: {
     key: 'mist',
@@ -84,15 +93,18 @@ export const MUSTAFAR_ATMOS_PRESETS = {
     fogColor: new THREE.Color('#735726'),
     fogDensity: 0.00235,
     envIntensity: 0.82,
-    bgIntensity: 0.74,
     lavaIntensity: 1.55,
     sanctumGlow: 1.9,
     beamGlow: 2.1,
-    sdGlow: 1.8,
+    sdGlow: 1.85,
     emberBoost: 1.2,
     starVis: 0.0,
     mistColor: new THREE.Color('#c99d49'),
     mistOpacity: 0.36,
+    skyZenith: new THREE.Color('#3d2f18'),
+    skyHorizon: new THREE.Color('#ad8236'),
+    skyCloud: new THREE.Color('#5c4623'),
+    skyUnderbelly: new THREE.Color('#e69a38'),
   },
 };
 
@@ -100,8 +112,8 @@ const hdrLoader = new HDRLoader();
 const envCache = new Map();
 
 /**
- * Loads shared 1K Poly Haven HDRIs + builds PMREM environment textures.
- * Only HDR/PMREM textures are cached (SceneManager never disposes them).
+ * Loads shared 1K Poly Haven HDRIs for PBR environment reflections ONLY
+ * (never used as scene.background so earthly scenery never appears behind Mustafar).
  */
 export async function loadMustafarAtmosphereHDR(renderer, envKey = 'got_sun') {
   if (envCache.has(envKey)) {
@@ -116,18 +128,150 @@ export async function loadMustafarAtmosphereHDR(renderer, envKey = 'got_sun') {
   pmrem.dispose();
 
   const bundle = {
-    background: hdrTex,
     environment: pmremRT.texture,
   };
+  hdrTex.dispose();
   envCache.set(envKey, bundle);
   return bundle;
 }
 
 /**
- * Enhances Mustafar caldera basalt terrain with triplanar steep-cliff rock detail,
- * scorched ash strata, and pulsing glowing magma fissures along lava banks & faults.
+ * Procedural Mustafar Volcanic Sky Dome (BackSide sphere) with dark smoky obsidian-crimson
+ * cloud layers, glowing magma-lit cloud underbellies, sulfur ash horizon haze, veiled
+ * volcanic sun/eclipse disc, and subtle stars in Sith Eclipse.
  */
-export function applyMustafarTerrainShader(material, { basaltMap, initialLavaIntensity = 1.28 }) {
+export function createMustafarSkyMaterial(atmoCfg) {
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uSunDir: { value: atmoCfg.sunDir.clone() },
+      uSunColor: { value: atmoCfg.sunColor.clone() },
+      uSkyZenith: { value: atmoCfg.skyZenith.clone() },
+      uSkyHorizon: { value: atmoCfg.skyHorizon.clone() },
+      uSkyCloud: { value: atmoCfg.skyCloud.clone() },
+      uSkyUnderbelly: { value: atmoCfg.skyUnderbelly.clone() },
+      uFogColor: { value: atmoCfg.fogColor.clone() },
+      uLavaIntensity: { value: atmoCfg.lavaIntensity },
+      uStarVis: { value: atmoCfg.starVis },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vLocalDir;
+      void main() {
+        vLocalDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uSkyZenith;
+      uniform vec3 uSkyHorizon;
+      uniform vec3 uSkyCloud;
+      uniform vec3 uSkyUnderbelly;
+      uniform vec3 uFogColor;
+      uniform float uLavaIntensity;
+      uniform float uStarVis;
+
+      varying vec3 vLocalDir;
+
+      float sHash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float sNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(sHash(i), sHash(i + vec2(1.0, 0.0)), u.x),
+          mix(sHash(i + vec2(0.0, 1.0)), sHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      float sFbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * sNoise(p);
+          p = p * 2.04 + vec2(13.7, 29.3);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 dir = normalize(vLocalDir);
+        float elev = clamp(dir.y, 0.0, 1.0);
+
+        // Base volcanic sky gradient + fiery ash horizon band
+        float horizonPow = pow(1.0 - elev, 2.35);
+        vec3 col = mix(uSkyZenith, uSkyHorizon, horizonPow);
+
+        // Distant veiled sun / Sith eclipse glow
+        vec3 sunDir = normalize(uSunDir);
+        float sunCos = max(dot(dir, sunDir), 0.0);
+        float sunHalo = pow(sunCos, 10.0) * 0.42 + pow(sunCos, 90.0) * 0.65;
+        float eclipseCore = smoothstep(0.9965, 0.9988, sunCos);
+        float sunAtten = mix(1.0, 0.25, uStarVis);
+        col += uSunColor * sunHalo * sunAtten;
+        if (uStarVis > 0.45) {
+          // Dark eclipsed core rimmed by fiery corona
+          float corona = pow(sunCos, 160.0) * 1.4;
+          col += vec3(1.0, 0.34, 0.08) * corona * uStarVis;
+          col *= 1.0 - eclipseCore * 0.85 * uStarVis;
+        }
+
+        // Subtle high-altitude stars in Sith Eclipse / Ash & Ember
+        if (uStarVis > 0.05 && dir.y > 0.12) {
+          vec2 starGrid = dir.xz / (dir.y + 0.35) * 115.0;
+          vec2 cell = floor(starGrid);
+          vec2 f = fract(starGrid) - 0.5;
+          float rnd = sHash(cell);
+          if (rnd > 0.972) {
+            float d = length(f);
+            float twinkle = 0.65 + 0.35 * sin(uTime * 2.5 + rnd * 90.0);
+            float star = smoothstep(0.24, 0.02, d) * twinkle * smoothstep(0.12, 0.42, dir.y);
+            col += vec3(0.86, 0.90, 1.0) * star * uStarVis * 0.95;
+          }
+        }
+
+        // Drifting volcanic smoke & ash storm clouds with magma-lit underbellies
+        vec2 cloudUv = dir.xz / (max(0.14, abs(dir.y) + 0.22));
+        vec2 drift = vec2(uTime * 0.012, -uTime * 0.007);
+        float warp = sFbm(cloudUv * 0.85 + drift);
+        float c1 = sFbm(cloudUv * 1.45 + vec2(warp * 1.2) + drift * 1.4);
+        float c2 = sFbm(cloudUv * 2.9 - drift * 0.8 + vec2(3.4, 1.8));
+        float cloudDensity = smoothstep(0.36, 0.78, c1 * 0.7 + c2 * 0.3);
+        float bandMask = smoothstep(-0.08, 0.06, dir.y) * (1.0 - smoothstep(0.55, 0.98, dir.y) * 0.35);
+        cloudDensity *= bandMask;
+
+        // Lower/edge regions of ash clouds catch fiery magma bounce from below
+        float underLit = smoothstep(0.32, 0.62, c1) * (1.0 - smoothstep(0.52, 0.82, c2)) *
+                         (1.0 - smoothstep(0.05, 0.58, dir.y));
+        vec3 cloudCol = mix(uSkyCloud, uSkyUnderbelly * clamp(uLavaIntensity * 0.58, 0.45, 1.35), underLit * 0.82);
+        col = mix(col, cloudCol, cloudDensity * 0.88);
+
+        // Blend seamlessly into distance fog right at the horizon
+        float horizonFog = smoothstep(0.14, -0.06, dir.y);
+        col = mix(col, uFogColor, horizonFog * 0.92);
+
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+/**
+ * Enhances Mustafar caldera basalt terrain with triplanar steep-cliff rock detail,
+ * ash strata, and glowing magma fissures strictly restricted to flat/gentle low
+ * caldera floors (wNorm.y > 0.72 and y < 14) so cliffs never get vertical streaks.
+ */
+export function applyMustafarTerrainShader(material, { basaltMap, initialLavaIntensity = 1.32 }) {
   const uniforms = {
     uBasaltMap: { value: basaltMap },
     uTime: { value: 0 },
@@ -191,27 +335,28 @@ export function applyMustafarTerrainShader(material, { basaltMap, initialLavaInt
          float detail = 0.84 + 0.32 * sin(vMustafarPos.x * 0.38) * cos(vMustafarPos.z * 0.38);
          diffuseColor.rgb = mix(diffuseColor.rgb * detail, triBasalt * 0.72, cliffSteep * 0.84);
 
-         // Stratified volcanic ash/basalt horizontal layering on tall ridges
-         float strata = sin(vMustafarPos.y * 0.72 + mNoise(vMustafarPos.xz * 0.09) * 3.2) * 0.5 + 0.5;
-         diffuseColor.rgb *= mix(0.84, 1.14, strata * cliffSteep);
+         // Stratified horizontal volcanic ash & basalt layers on steep cliffs
+         float strata = sin(vMustafarPos.y * 0.72 + mNoise(vMustafarPos.xz * 0.09) * 2.8) * 0.5 + 0.5;
+         diffuseColor.rgb *= mix(0.82, 1.14, strata * cliffSteep);
 
-         // Glowing shoreline heat cracks & volcanic fault fissures
-         float bankZone = (1.0 - smoothstep(0.2, 8.5, vMustafarPos.y)) * smoothstep(-3.0, 0.2, vMustafarPos.y);
+         // Glowing fissures ONLY on gentle/flat low caldera floors (wNorm.y > 0.72 & y < 14)
+         float flatFloor = smoothstep(0.72, 0.88, vMustafarNorm.y);
+         float lowFloor = (1.0 - smoothstep(2.5, 14.0, vMustafarPos.y)) * smoothstep(-2.0, 0.25, vMustafarPos.y);
          float fault = mNoise(vMustafarPos.xz * 0.16 + vec2(0.0, mNoise(vMustafarPos.xz * 0.06) * 2.2));
-         float fissure = 1.0 - smoothstep(0.015, 0.095, abs(fault - 0.5));
-         float pulse = 0.74 + 0.26 * sin(uTime * 2.2 + vMustafarPos.x * 0.22 - vMustafarPos.z * 0.18);
-         float heatGlow = fissure * (bankZone * 1.15 + 0.18 * (1.0 - smoothstep(8.0, 48.0, vMustafarPos.y)));
+         float fissure = 1.0 - smoothstep(0.015, 0.09, abs(fault - 0.5));
+         float pulse = 0.76 + 0.24 * sin(uTime * 2.1 + vMustafarPos.x * 0.22 - vMustafarPos.z * 0.18);
+         float heatGlow = fissure * flatFloor * lowFloor * 1.15;
          vec3 magmaGlow = mix(vec3(0.95, 0.18, 0.02), vec3(1.0, 0.68, 0.14), fissure) * heatGlow * uLavaIntensity * pulse;
 
-         // Warm scorched lava bounce light on underside cliff ledges near the lake
-         float underGlow = smoothstep(24.0, 1.0, vMustafarPos.y) * smoothstep(0.45, -0.35, vMustafarNorm.y);
-         vec3 bounce = vec3(0.95, 0.26, 0.04) * underGlow * 0.26 * uLavaIntensity;
+         // Subtle warm red-orange magma bounce on low underside overhangs near lake
+         float underGlow = smoothstep(18.0, 0.5, vMustafarPos.y) * smoothstep(0.25, -0.45, vMustafarNorm.y);
+         vec3 bounce = vec3(0.88, 0.20, 0.03) * underGlow * 0.22 * uLavaIntensity;
 
-         diffuseColor.rgb += magmaGlow * 0.65 + bounce * 0.35;
-         totalEmissiveRadiance += magmaGlow * 1.35 + bounce * 0.75;`,
+         diffuseColor.rgb += magmaGlow * 0.55 + bounce * 0.30;
+         totalEmissiveRadiance += magmaGlow * 1.25 + bounce * 0.65;`,
       );
   };
-  material.customProgramCacheKey = () => 'mustafar_terrain_v1';
+  material.customProgramCacheKey = () => 'mustafar_terrain_v2';
   return uniforms;
 }
 
@@ -219,7 +364,7 @@ export function applyMustafarTerrainShader(material, { basaltMap, initialLavaInt
  * Adds scorched ash weathering, heat-vent glows, and lower magma underglow
  * to Fortress Vader's dark obsidian architectural armor.
  */
-export function applyObsidianWeatheringShader(material, { initialLavaIntensity = 1.28 } = {}) {
+export function applyObsidianWeatheringShader(material, { initialLavaIntensity = 1.32 } = {}) {
   const uniforms = {
     uTime: { value: 0 },
     uLavaIntensity: { value: initialLavaIntensity },
@@ -277,13 +422,13 @@ export function applyObsidianWeatheringShader(material, { initialLavaIntensity =
          float topDust = smoothstep(0.6, 0.95, vObsWorldNorm.y) * smoothstep(0.45, 0.85, micro);
          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.18, 0.15, 0.14), topDust * 0.32);
 
-         // Scorched heat-seam ember lines near Fortress cliff foundation & magma glow bounce
-         float baseBand = (1.0 - smoothstep(42.0, 56.0, vObsWorldPos.y)) * smoothstep(14.0, 42.0, vObsWorldPos.y);
+         // Scorched heat-seam ember lines near Fortress cliff foundation & magma bounce
+         float baseBand = (1.0 - smoothstep(42.0, 56.0, vObsWorldPos.y)) * smoothstep(10.0, 42.0, vObsWorldPos.y);
          float heatVent = smoothstep(0.84, 0.96, sin(vObsWorldPos.y * 1.65) * 0.5 + 0.5) *
                           smoothstep(0.55, 0.85, soot) * baseBand;
          float pulse = 0.78 + 0.22 * sin(uTime * 2.5 + vObsWorldPos.x * 0.3);
 
-         float underGlow = (1.0 - smoothstep(12.0, 78.0, vObsWorldPos.y)) *
+         float underGlow = (1.0 - smoothstep(10.0, 78.0, vObsWorldPos.y)) *
                            smoothstep(0.45, -0.45, vObsWorldNorm.y);
          vec3 emberBounce = vec3(0.92, 0.24, 0.05) * (underGlow * 0.28 + heatVent * 0.65 * pulse) * uLavaIntensity;
          totalEmissiveRadiance += emberBounce;`,
@@ -294,8 +439,8 @@ export function applyObsidianWeatheringShader(material, { initialLavaIntensity =
 }
 
 /**
- * Custom GLSL Molten Lava Lake & Braided River material with animated convection currents,
- * fractured cooling black basalt crust plates, and terrain-edge (aGroundY) incandescent crusting.
+ * Custom GLSL Molten Lava Lake & Braided River material with multi-scale cooling
+ * basalt crust slabs, hotter glowing magma fissures, and smooth shoreline darkening.
  */
 export function createLavaMaterial(quality = 'ultra', atmoCfg) {
   const isUltra = quality === 'ultra';
@@ -321,8 +466,8 @@ export function createLavaMaterial(quality = 'ultra', atmoCfg) {
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
         float depth = max(0.0, wp.y - aGroundY);
-        float heave = sin(wp.x * 0.08 + uTime * 0.65) * cos(wp.z * 0.09 - uTime * 0.55) * 0.12;
-        wp.y += heave * smoothstep(0.15, 3.0, depth);
+        float heave = sin(wp.x * 0.08 + uTime * 0.65) * cos(wp.z * 0.09 - uTime * 0.55) * 0.11;
+        wp.y += heave * smoothstep(0.25, 3.0, depth);
         vWorldPos = wp.xyz;
         vDepth = depth;
         vec4 mv = viewMatrix * wp;
@@ -365,7 +510,7 @@ export function createLavaMaterial(quality = 'ultra', atmoCfg) {
         return v;
       }
 
-      float voronoiCrack(vec2 p) {
+      float voronoiCrack(vec2 p, float speed) {
         vec2 n = floor(p);
         vec2 f = fract(p);
         float md = 8.0;
@@ -374,7 +519,7 @@ export function createLavaMaterial(quality = 'ultra', atmoCfg) {
           for (int i = -1; i <= 1; i++) {
             vec2 g = vec2(float(i), float(j));
             vec2 o = vec2(lHash(n + g), lHash(n + g + vec2(37.0, 17.0)));
-            o = 0.5 + 0.42 * sin(uTime * 0.25 + 6.2831 * o);
+            o = 0.5 + 0.42 * sin(uTime * speed + 6.2831 * o);
             vec2 r = g + o - f;
             float d = dot(r, r);
             if (d < md) {
@@ -391,54 +536,61 @@ export function createLavaMaterial(quality = 'ultra', atmoCfg) {
       void main() {
         if (vDepth <= 0.01) discard;
 
-        // Flow advecting from NW waterfall / canyon toward SE refinery channel
         vec2 flowDir = vec2(0.75, 0.52);
-        vec2 uv = vWorldPos.xz * 0.068 - flowDir * (uTime * 0.14);
+        vec2 uv = vWorldPos.xz * 0.062 - flowDir * (uTime * 0.13);
 
         // Domain-warped convection currents
         vec2 warp = vec2(
-          fbm(uv + vec2(uTime * 0.05, -uTime * 0.04)),
-          fbm(uv + vec2(5.2, 1.3) - vec2(uTime * 0.04, uTime * 0.06))
+          fbm(uv + vec2(uTime * 0.045, -uTime * 0.035)),
+          fbm(uv + vec2(5.2, 1.3) - vec2(uTime * 0.035, uTime * 0.055))
         );
-        float conv = fbm(uv * 1.45 + warp * 1.8);
+        float conv = fbm(uv * 1.35 + warp * 1.7);
 
-        // Cooling fractured black basalt crust islands vs incandescent fissures
-        float crustThreshold = mix(0.56, 0.38, smoothstep(0.2, 2.2, vDepth));
+        // Multi-scale cooling basalt crust slabs & incandescent cracks
+        float crustGrain = lNoise(vWorldPos.xz * 1.15) * 0.55 + lNoise(vWorldPos.xz * 3.1) * 0.45;
         float crackEdge = 0.0;
         #if ULTRA_LAVA
-          float vCrack = voronoiCrack(vWorldPos.xz * 0.16 + warp * 0.9 - flowDir * (uTime * 0.08));
-          crackEdge = 1.0 - smoothstep(0.02, 0.16, vCrack);
-          conv = mix(conv, conv * 0.72 + crackEdge * 0.52, 0.55);
+          float macroCrack = voronoiCrack(vWorldPos.xz * 0.11 + warp * 0.85 - flowDir * (uTime * 0.06), 0.18);
+          float microCrack = voronoiCrack(vWorldPos.xz * 0.28 + warp * 0.5 - flowDir * (uTime * 0.09), 0.28);
+          float c1 = 1.0 - smoothstep(0.015, 0.14, macroCrack);
+          float c2 = (1.0 - smoothstep(0.01, 0.11, microCrack)) * 0.65;
+          crackEdge = max(c1, c2);
         #else
-          float ridge = 1.0 - abs(lNoise(uv * 2.4 + warp) - 0.5) * 2.0;
-          crackEdge = smoothstep(0.72, 0.96, ridge);
-          conv = mix(conv, conv * 0.78 + crackEdge * 0.45, 0.45);
+          float ridge = 1.0 - abs(lNoise(uv * 2.3 + warp) - 0.5) * 2.0;
+          crackEdge = smoothstep(0.68, 0.96, ridge);
         #endif
 
-        // Shoreline glowing thermal seam where magma meets volcanic rock
-        float shoreGlow = (1.0 - smoothstep(0.08, 1.85, vDepth)) * smoothstep(0.01, 0.14, vDepth);
-        float heat = clamp(conv * 1.25 - crustThreshold * 0.45 + shoreGlow * 0.55 + crackEdge * 0.35, 0.0, 1.0);
+        // Smooth shoreline cooling & darkening right against rock banks (vDepth < 0.35),
+        // with glowing thermal fissures slightly inboard (0.35..1.65)
+        float shoreDarken = smoothstep(0.02, 0.38, vDepth);
+        float shoreSeam = smoothstep(0.18, 0.55, vDepth) * (1.0 - smoothstep(0.65, 2.1, vDepth));
+        float crustThresh = mix(0.58, 0.36, smoothstep(0.35, 2.6, vDepth));
 
-        // Temperature color ramp: charred crust -> crimson -> molten orange -> yellow-white
-        vec3 colCrust = vec3(0.055, 0.028, 0.024);
-        vec3 colCrimson = vec3(0.68, 0.07, 0.01);
-        vec3 colOrange = vec3(1.0, 0.36, 0.03);
-        vec3 colYellow = vec3(1.0, 0.84, 0.28);
-        vec3 colWhite = vec3(1.0, 0.97, 0.78);
+        float heat = clamp(
+          conv * 1.18 - crustThresh * 0.42 + crackEdge * 0.48 + shoreSeam * 0.28,
+          0.0,
+          1.0
+        ) * mix(0.28, 1.0, shoreDarken);
 
-        vec3 col = mix(colCrust, colCrimson, smoothstep(0.18, 0.42, heat));
-        col = mix(col, colOrange, smoothstep(0.40, 0.68, heat));
-        col = mix(col, colYellow, smoothstep(0.66, 0.88, heat));
-        col = mix(col, colWhite, smoothstep(0.86, 1.0, heat));
+        // Cooled textured basalt crust -> molten crimson -> hot orange -> white-gold core
+        vec3 colCrust = mix(vec3(0.032, 0.018, 0.016), vec3(0.085, 0.045, 0.038), crustGrain);
+        vec3 colCrimson = vec3(0.72, 0.08, 0.01);
+        vec3 colOrange = vec3(1.0, 0.38, 0.03);
+        vec3 colYellow = vec3(1.0, 0.86, 0.28);
+        vec3 colWhite = vec3(1.0, 0.98, 0.82);
 
-        // Emissive luminance boost for blazing magma fissures while keeping cooled crust dark
-        float emissiveBoost = mix(0.85, uLavaIntensity, smoothstep(0.24, 0.75, heat));
+        vec3 col = mix(colCrust, colCrimson, smoothstep(0.16, 0.40, heat));
+        col = mix(col, colOrange, smoothstep(0.38, 0.66, heat));
+        col = mix(col, colYellow, smoothstep(0.64, 0.86, heat));
+        col = mix(col, colWhite, smoothstep(0.85, 1.0, heat));
+
+        float emissiveBoost = mix(0.85, uLavaIntensity * 1.12, smoothstep(0.22, 0.72, heat));
         col *= emissiveBoost;
 
         float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vDist * vDist);
         col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
-        float alpha = smoothstep(0.01, 0.32, vDepth);
+        float alpha = smoothstep(0.01, 0.28, vDepth);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -499,13 +651,11 @@ export function createLavaWaterfallMaterial(atmoCfg) {
       }
 
       void main() {
-        // vUv.y = 1 at top cliff lip, 0 at plunge pool; scroll upward in UV so flow falls down
         float fallSpeed = uTime * 0.85;
         vec2 st1 = vec2(vUv.x * 6.5, vUv.y * 3.2 + fallSpeed);
         vec2 st2 = vec2(vUv.x * 13.0 + 1.4, vUv.y * 6.5 + fallSpeed * 1.45);
         float streak = wfNoise(st1) * 0.65 + wfNoise(st2) * 0.35;
 
-        // Bright core stream down the middle, cooled slag edges
         float centerMask = 1.0 - smoothstep(0.18, 0.52, abs(vUv.x - 0.5));
         float splashBase = 1.0 - smoothstep(0.0, 0.18, vUv.y);
         float heat = clamp(streak * 0.82 + centerMask * 0.42 + splashBase * 0.45, 0.0, 1.0);
@@ -572,7 +722,6 @@ export function createContainmentShieldMaterial(atmoCfg) {
         vec3 V = normalize(cameraPosition - vWorldPos);
         float fresnel = pow(1.0 - abs(dot(V, normalize(vWorldNorm))), 2.1);
 
-        // Energy grid arcs & vertical scanning pulses
         float arc = pow(abs(sin(vUv.y * 28.0 - uTime * 4.5 + sin(vUv.x * 18.0))), 6.0);
         float ribs = smoothstep(0.85, 1.0, abs(sin(vUv.x * 32.0 + uTime * 1.4)));
         float edgeFade = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.78, 1.0, vUv.y));

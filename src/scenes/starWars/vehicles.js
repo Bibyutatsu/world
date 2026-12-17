@@ -235,26 +235,26 @@ export async function buildMustafarVehicles({ textures, sampleHeight, tier, atmo
   ], 13);
 
   const highPatrolCurve = buildSafeFlightCurve([
-    [16, 134, -95],
-    [98, 142, -74],
-    [104, 88, 18],
+    [18, 166, -112],
+    [98, 174, -94],
+    [104, 96, 18],
     [42, 62, 72],
     [-46, 54, 62],
     [-82, 78, -14],
-    [-76, 118, -88],
-    [-22, 138, -112],
+    [-76, 122, -88],
+    [-22, 152, -116],
   ], 18);
 
   // Imperial Shuttle smooth approach from Star Destroyer toward Fortress Landing Pad (-4, 49, -52)
   const shuttleApproachCurve = buildSafeFlightCurve([
-    [42, 146, -118],
-    [28, 108, -78],
+    [46, 164, -130],
+    [28, 114, -80],
     [10, 68, -56],
     [-4, 50.5, -52], // Glides right over the Fortress Landing Platform!
     [-10, 44, -20],
     [14, 42, 26],
     [66, 66, 14],
-    [92, 116, -64],
+    [92, 124, -68],
   ], 6);
 
   const craftList = [
