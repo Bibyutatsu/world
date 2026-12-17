@@ -2,12 +2,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applyStoneWeatheringShader } from './shaders.js';
 import { applyPomWeatheringShader, createGothicWindowMaterial } from '../../ultra/materials.js';
-import { createBeveledBox } from '../../ultra/csmHelper.js';
+import {
+  createBeveledBox,
+  applyTriangleTriplanarUvs,
+  applyCylindricalUvs,
+} from '../../ultra/csmHelper.js';
 
 /**
  * Collects architectural geometry per material bucket, assigns uniform
- * world-space box-projected UVs (so masonry scale never stretches or varies),
- * and merges each bucket into a single draw call.
+ * per-triangle triplanar or seamless cylindrical UVs, and merges each bucket
+ * into a single draw call.
  */
 class GeometryBatcher {
   constructor() {
@@ -19,7 +23,7 @@ class GeometryBatcher {
     this._scale = new THREE.Vector3(1, 1, 1);
   }
 
-  add(bucket, rawGeo, x, y, z, rx = 0, ry = 0, rz = 0, worldTileMeters = 4.2) {
+  add(bucket, rawGeo, x, y, z, rx = 0, ry = 0, rz = 0, uvSpec = 4.2) {
     const geo = rawGeo.index ? rawGeo.toNonIndexed() : rawGeo.clone();
     if (!geo.attributes.normal) geo.computeVertexNormals();
 
@@ -29,26 +33,18 @@ class GeometryBatcher {
     this._mat4.compose(this._pos, this._quat, this._scale);
     geo.applyMatrix4(this._mat4);
 
-    // Recompute uniform world-space triplanar UVs if tile size is specified
-    if (worldTileMeters > 0 && geo.attributes.uv) {
-      const pos = geo.attributes.position;
-      const norm = geo.attributes.normal;
-      const uv = geo.attributes.uv;
-      const inv = 1.0 / worldTileMeters;
-      for (let i = 0; i < pos.count; i++) {
-        const px = pos.getX(i);
-        const py = pos.getY(i);
-        const pz = pos.getZ(i);
-        const ax = Math.abs(norm.getX(i));
-        const ay = Math.abs(norm.getY(i));
-        const az = Math.abs(norm.getZ(i));
-        if (ay >= ax && ay >= az) {
-          uv.setXY(i, px * inv, pz * inv);
-        } else if (ax >= az) {
-          uv.setXY(i, pz * inv, py * inv);
-        } else {
-          uv.setXY(i, px * inv, py * inv);
-        }
+    if (geo.attributes.uv) {
+      if (typeof uvSpec === 'object' && uvSpec !== null && uvSpec.cylindrical) {
+        applyCylindricalUvs(
+          geo,
+          x,
+          z,
+          uvSpec.radius,
+          uvSpec.tileMeters ?? 4.2,
+          uvSpec.vSlopeScale ?? 1.0,
+        );
+      } else if (typeof uvSpec === 'number' && uvSpec > 0) {
+        applyTriangleTriplanarUvs(geo, uvSpec);
       }
     }
 
@@ -317,7 +313,11 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
       const t = i / rings;
       const r = topRadius * (1.0 - t * 0.58);
       const ry = y - i * (height / rings);
-      b.add('stone', new THREE.CylinderGeometry(r, r * 0.85, height / rings + 0.1, 16), x, ry, z, 0, 0, 0, 3.2);
+      b.add('stone', new THREE.CylinderGeometry(r, r * 0.85, height / rings + 0.1, 16), x, ry, z, 0, 0, 0, {
+        cylindrical: true,
+        radius: r,
+        tileMeters: 3.2,
+      });
     }
   }
 
@@ -374,19 +374,33 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
       0,
       0,
       0,
-      4.5,
+      { cylindrical: true, radius, tileMeters: 4.5 },
     );
 
     // Cornice & string-course moldings
-    b.add('stone', new THREE.CylinderGeometry(radius * 1.08, radius * 1.02, 1.3, segs), x, baseElev + height - 0.15, z, 0, 0, 0, 4.0);
-    b.add('stone', new THREE.CylinderGeometry(radius * 1.045, radius * 1.015, 0.65, segs), x, baseElev + height * 0.55, z, 0, 0, 0, 4.0);
+    b.add('stone', new THREE.CylinderGeometry(radius * 1.08, radius * 1.02, 1.3, segs), x, baseElev + height - 0.15, z, 0, 0, 0, {
+      cylindrical: true,
+      radius: radius * 1.05,
+      tileMeters: 4.0,
+    });
+    b.add('stone', new THREE.CylinderGeometry(radius * 1.045, radius * 1.015, 0.65, segs), x, baseElev + height * 0.55, z, 0, 0, 0, {
+      cylindrical: true,
+      radius: radius * 1.03,
+      tileMeters: 4.0,
+    });
 
     if (opts.battlements !== false) {
       addCylBattlements(x, baseElev + height + 0.45, z, radius * 1.01, Math.max(10, Math.round(radius * 2.2)));
     }
 
     const coneBaseY = baseElev + height + 0.6;
-    b.add('slate', new THREE.ConeGeometry(radius * 1.13, roofH, segs), x, coneBaseY + roofH * 0.5, z, 0, 0, 0, 3.2);
+    const coneSlope = Math.hypot(radius * 1.13, roofH) / Math.max(0.1, roofH);
+    b.add('slate', new THREE.ConeGeometry(radius * 1.13, roofH, segs), x, coneBaseY + roofH * 0.5, z, 0, 0, 0, {
+      cylindrical: true,
+      radius: radius * 0.68,
+      tileMeters: 3.2,
+      vSlopeScale: coneSlope,
+    });
     addFinial(x, coneBaseY + roofH, z, Math.max(1.8, roofH * 0.14));
 
     if (opts.dormers) {
@@ -605,6 +619,10 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
   // Carved projecting stone clock housing
   b.add('stone', new THREE.CylinderGeometry(3.55, 3.55, 0.7, 24), ctX, ctY + 25.5, ctZ + 5.45, Math.PI / 2, 0, 0, 3.0);
 
+  // Astronomy Tower cornice & battlements
+  const astroBaseCorniceR = 7.9;
+  // (also uses cylindrical UV on observatory deck below)
+
   // Covered Wooden Bridge spanning cleanly above the eastern gully
   const brStart = new THREE.Vector3(51, 22.5, 14);
   const brEnd = new THREE.Vector3(82, 18.2, 14);
@@ -651,7 +669,11 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
     windowsPerRing: 8,
     dormers: [0.3, 0.56],
   });
-  b.add('stone', new THREE.CylinderGeometry(7.9, 6.1, 1.8, 20), astroX, baseY + 47.5, astroZ, 0, 0, 0, 3.5);
+  b.add('stone', new THREE.CylinderGeometry(7.9, 6.1, 1.8, isUltra ? 32 : 20), astroX, baseY + 47.5, astroZ, 0, 0, 0, {
+    cylindrical: true,
+    radius: 7.0,
+    tileMeters: 3.5,
+  });
   addCylBattlements(astroX, baseY + 48.6, astroZ, 7.6, 16);
 
   addCylTower(-28, baseY, -28, 5.4, 32, 15.5, { windowRings: 3, dormers: [0.35] });

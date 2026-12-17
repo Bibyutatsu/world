@@ -7,7 +7,7 @@ export const TIER_PRESETS = {
   pcUltra: {
     id: 'pcUltra',
     label: 'PC Ultra',
-    maxDpr: 1.75,
+    maxDpr: 1.25,
     shadows: true,
     shadowMapSize: 2048,
     csmCascades: 3,

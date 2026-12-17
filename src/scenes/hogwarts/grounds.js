@@ -1,68 +1,100 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createMistMaterial } from './shaders.js';
+import { ATMOS_PRESETS, createMistMaterial } from './shaders.js';
+import {
+  bakeTreeOctahedralImpostor,
+  createOctahedralImpostorMaterial,
+} from '../../ultra/octahedralImpostor.js';
 
 /**
  * Builds high-density, frustum-culled Hogwarts Grounds:
- * - Up to 3,600 Scots Pines across 4 spatial quadrant InstancedMeshes (6 tris/tree, 0 shadow-pass stalls)
- * - 3D Instanced Highland grass & heather tufts
+ * - Up to 3,600 Scots Pines: hero crossed-dihedral 3D pines inner/mid + runtime-baked 8x8 Octahedral Impostors far
+ * - Clustered low-profile 5-blade Highland grass & heather tufts color-matched to ground slopes
  * - Scale-accurate Hagrid's Hut with continuous dry-stone garden wall & pumpkin patch
  * - Weathered Quidditch Stadium with 3-tier open timber bleachers & golden hoops
  */
 function build3DScotsPineGeometries() {
-  const trunk = new THREE.CylinderGeometry(0.05, 0.36, 9.6, 7, 4);
+  const trunk = new THREE.CylinderGeometry(0.05, 0.36, 9.6, 6, 4);
   trunk.translate(0, 4.8, 0);
   const tPos = trunk.attributes.position;
   for (let i = 0; i < tPos.count; i++) {
     const y = tPos.getY(i);
-    tPos.setX(i, tPos.getX(i) + Math.sin(y * 0.42) * 0.14);
+    tPos.setX(i, tPos.getX(i) + Math.sin(y * 0.42) * 0.16);
+    tPos.setZ(i, tPos.getZ(i) + Math.cos(y * 0.35) * 0.08);
   }
   trunk.computeVertexNormals();
 
+  let pSeed = 9187;
+  const pRand = () => {
+    pSeed = (pSeed * 16807) % 2147483647;
+    return (pSeed - 1) / 2147483646;
+  };
+
   const boughs = [];
-  const tiers = 9;
+  const tiers = 8;
   for (let t = 0; t < tiers; t++) {
     const frac = t / (tiers - 1);
-    const y = 3.0 + frac * 6.8;
-    const radius = (1.0 - frac * 0.78) * 2.85 + 0.45;
-    const branchesInTier = t < 5 ? 4 : 3;
+    const y = 3.0 + frac * 6.5;
+    const radius = (1.0 - frac * 0.72) * 2.8 + 0.52;
+    const branchesInTier = t < 4 ? 4 : 3;
     for (let b = 0; b < branchesInTier; b++) {
-      const yaw = (b / branchesInTier) * Math.PI * 2 + t * 0.85;
-      const card = new THREE.PlaneGeometry(radius * 1.45, radius * 1.25);
-      card.translate(0, radius * 0.52, 0);
-      card.rotateX(Math.PI * 0.5 + 0.36 - frac * 0.14);
-      card.rotateY(yaw);
-      card.translate(0, y, 0);
-      boughs.push(card.toNonIndexed());
-      card.dispose();
+      const yaw = (b / branchesInTier) * Math.PI * 2 + t * 0.94 + (pRand() - 0.5) * 0.38;
+      const bLen = radius * (0.88 + pRand() * 0.3);
+      const pitch = Math.PI * 0.5 + 0.22 - frac * 0.34 + (pRand() - 0.5) * 0.2;
+
+      // Crossed dihedral V-pair (+/- roll around stem axis) gives 3D canopy volume from top-down & side views
+      for (const roll of [-0.58, 0.58]) {
+        const card = new THREE.PlaneGeometry(bLen * 1.28, bLen * 1.22);
+        card.translate(0, bLen * 0.48, 0);
+        card.rotateY(roll);
+        card.rotateX(pitch + (roll > 0 ? 0.08 : -0.06));
+        card.rotateY(yaw);
+        card.translate(0, y + (pRand() - 0.5) * 0.22, 0);
+        boughs.push(card.toNonIndexed());
+        card.dispose();
+      }
     }
   }
+
+  // Crown apex crossed leader sprays so zenith views have no hollow trunk center
+  for (const apexYaw of [0.2, 1.77]) {
+    const apex = new THREE.PlaneGeometry(1.5, 1.65);
+    apex.translate(0, 0.72, 0);
+    apex.rotateX(0.32);
+    apex.rotateY(apexYaw);
+    apex.translate(0, 9.0, 0);
+    boughs.push(apex.toNonIndexed());
+    apex.dispose();
+  }
+
   const canopyGeo = mergeGeometries(boughs, false);
   for (const g of boughs) g.dispose();
   return { trunkGeo: trunk, canopyGeo };
 }
 
 function buildCurvedGrassBladeGeo() {
-  // 3-blade curved Highland grass tuft cluster (27 tris, 1 draw call for all 14,000 tufts)
+  // Compact 5-blade arched Highland grass tussock (15 tris/clump, ground-hugging 0.22-0.36m height)
   const blades = [];
-  const angles = [0, 2.09, 4.19];
-  const tilts = [0.0, 0.14, -0.11];
-  const heights = [0.95, 0.78, 0.86];
-  for (let b = 0; b < 3; b++) {
+  const angles = [0.0, 1.25, 2.51, 3.77, 5.03];
+  const tilts = [0.22, 0.34, 0.19, 0.38, 0.27];
+  const heights = [0.34, 0.26, 0.31, 0.23, 0.29];
+  const bends = [0.09, 0.12, 0.08, 0.13, 0.1];
+  for (let b = 0; b < 5; b++) {
     const h = heights[b];
+    const bend = bends[b];
     const positions = new Float32Array([
-      -0.08, 0.0, 0.0,
-       0.08, 0.0, 0.0,
-      -0.055, 0.44 * h, 0.05,
-       0.055, 0.44 * h, 0.05,
-       0.0, h, 0.2,
+      -0.042, 0.0, 0.0,
+       0.042, 0.0, 0.0,
+      -0.028, 0.52 * h, bend * 0.35,
+       0.028, 0.52 * h, bend * 0.35,
+       0.0, h, bend,
     ]);
     const normals = new Float32Array([
-      0, 0.25, 1,
-      0, 0.25, 1,
-      0, 0.35, 0.94,
-      0, 0.35, 0.94,
-      0, 0.5, 0.86,
+      0, 0.3, 0.95,
+      0, 0.3, 0.95,
+      0, 0.45, 0.89,
+      0, 0.45, 0.89,
+      0, 0.65, 0.76,
     ]);
     const uvs = new Float32Array([
       0, 0,
@@ -78,9 +110,10 @@ function buildCurvedGrassBladeGeo() {
     g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
     const nonIdx = g.toNonIndexed();
     g.dispose();
-    nonIdx.rotateZ(tilts[b]);
+    nonIdx.rotateX(tilts[b]);
     nonIdx.rotateY(angles[b]);
-    nonIdx.translate((b - 1) * 0.08, 0, (b === 1 ? 0.07 : -0.04));
+    const offsetR = b === 0 ? 0.02 : 0.075;
+    nonIdx.translate(Math.sin(angles[b]) * offsetR, 0, Math.cos(angles[b]) * offsetR);
     blades.push(nonIdx);
   }
   const merged = mergeGeometries(blades, false);
@@ -88,8 +121,9 @@ function buildCurvedGrassBladeGeo() {
   return merged;
 }
 
-export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) {
+export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey, renderer = null }) {
   const isUltra = tier?.id === 'pcUltra';
+  const atmoCfg = ATMOS_PRESETS[atmoKey] || ATMOS_PRESETS.sunny;
   const windUniforms = { uTime: { value: 0 } };
   const group = new THREE.Group();
 
@@ -152,8 +186,9 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
     if (Math.hypot(x + 22, z - 52) < 34) continue;
     // Exclude Quidditch Pitch valley
     if (Math.hypot(x + 142, z + 62) < 62) continue;
-    // Exclude Hagrid's Hut clearing
-    if (Math.hypot(x - 105, z - 49) < 17) continue;
+    // Exclude Hagrid's Hut clearing & camera footpath sightline
+    if (Math.hypot(x - 105, z - 49) < 18) continue;
+    if (Math.hypot(x - 87, z - 62) < 12) continue;
     // Exclude Owlery crag
     if (Math.hypot(x + 64, z + 52) < 15) continue;
     // Keep Forbidden Forest Spider Glade open so spiders & paths stay clear
@@ -180,7 +215,7 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
       shade: 0.72 + rand() * 0.45,
     };
 
-    if (isUltra && radius < 168 && hero3DTrees.length < 1300) {
+    if (isUltra && radius < 162 && hero3DTrees.length < 950) {
       hero3DTrees.push(treeItem);
     } else if (quadBuckets[qKey].length < maxPerQuad) {
       quadBuckets[qKey].push(treeItem);
@@ -197,6 +232,12 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
   const quadMeshes = [];
+  let impostorAtlas = null;
+  let impostorMat = null;
+  let impostorGeo = null;
+  let heroTrunkIM = null;
+  let heroCanopyIM = null;
+  let heroTrunkMax = 0;
 
   if (isUltra && hero3DTrees.length > 0 && textures.pineBranchAlbedo) {
     const { trunkGeo, canopyGeo } = build3DScotsPineGeometries();
@@ -243,17 +284,31 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
-           diffuseColor.rgb *= mix(0.66, 1.16, vCanopyH);`,
+           diffuseColor.rgb *= mix(0.68, 1.15, vCanopyH);`,
         );
     };
-    canopyMat.customProgramCacheKey = () => 'hogwarts_3d_pine_canopy_ultra';
+    canopyMat.customProgramCacheKey = () => 'hogwarts_3d_pine_canopy_ultra_v2';
 
-    const trunkIM = new THREE.InstancedMesh(trunkGeo, trunkMat, hero3DTrees.length);
-    const canopyIM = new THREE.InstancedMesh(canopyGeo, canopyMat, hero3DTrees.length);
-    trunkIM.castShadow = true;
-    trunkIM.receiveShadow = true;
-    canopyIM.castShadow = true;
-    canopyIM.receiveShadow = true;
+    if (renderer) {
+      impostorAtlas = bakeTreeOctahedralImpostor(renderer, {
+        trunkGeo,
+        canopyGeo,
+        barkMat: trunkMat,
+        canopyMat,
+        grid: 8,
+        atlasSize: 1024,
+      });
+      impostorMat = createOctahedralImpostorMaterial(impostorAtlas, atmoCfg);
+      impostorGeo = new THREE.PlaneGeometry(1, 1);
+    }
+
+    heroTrunkIM = new THREE.InstancedMesh(trunkGeo, trunkMat, hero3DTrees.length);
+    heroCanopyIM = new THREE.InstancedMesh(canopyGeo, canopyMat, hero3DTrees.length);
+    heroTrunkMax = hero3DTrees.length;
+    heroTrunkIM.castShadow = true;
+    heroTrunkIM.receiveShadow = true;
+    heroCanopyIM.castShadow = true;
+    heroCanopyIM.receiveShadow = true;
 
     for (let i = 0; i < hero3DTrees.length; i++) {
       const it = hero3DTrees[i];
@@ -261,40 +316,45 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
       dummy.rotation.set(it.rx, it.ry, it.rz);
       dummy.scale.set(it.sx * 1.15, it.sy * 1.15, it.sz * 1.15);
       dummy.updateMatrix();
-      trunkIM.setMatrixAt(i, dummy.matrix);
-      canopyIM.setMatrixAt(i, dummy.matrix);
+      heroTrunkIM.setMatrixAt(i, dummy.matrix);
+      heroCanopyIM.setMatrixAt(i, dummy.matrix);
       color.setRGB(it.shade, it.shade * 1.02, it.shade * 0.96);
-      canopyIM.setColorAt(i, color);
+      heroCanopyIM.setColorAt(i, color);
     }
-    trunkIM.instanceMatrix.needsUpdate = true;
-    canopyIM.instanceMatrix.needsUpdate = true;
-    if (canopyIM.instanceColor) canopyIM.instanceColor.needsUpdate = true;
-    trunkIM.computeBoundingSphere();
-    canopyIM.computeBoundingSphere();
-    trunkIM.matrixAutoUpdate = false;
-    canopyIM.matrixAutoUpdate = false;
-    trunkIM.updateMatrix();
-    canopyIM.updateMatrix();
-    group.add(trunkIM, canopyIM);
+    heroTrunkIM.instanceMatrix.needsUpdate = true;
+    heroCanopyIM.instanceMatrix.needsUpdate = true;
+    if (heroCanopyIM.instanceColor) heroCanopyIM.instanceColor.needsUpdate = true;
+    heroTrunkIM.computeBoundingSphere();
+    heroCanopyIM.computeBoundingSphere();
+    heroTrunkIM.matrixAutoUpdate = false;
+    heroCanopyIM.matrixAutoUpdate = false;
+    heroTrunkIM.updateMatrix();
+    heroCanopyIM.updateMatrix();
+    group.add(heroTrunkIM, heroCanopyIM);
   }
 
   for (const qKey of quadrants) {
     const items = quadBuckets[qKey];
     if (items.length === 0) continue;
-    const mesh = new THREE.InstancedMesh(treeGeo, treeMat, items.length);
-    // Crucial perf win: foliage cards skip dynamic shadow pass (terrain has baked forest AO)
+    const useImpostor = Boolean(isUltra && impostorMat && impostorGeo);
+    const mesh = new THREE.InstancedMesh(
+      useImpostor ? impostorGeo : treeGeo,
+      useImpostor ? impostorMat : treeMat,
+      items.length,
+    );
     mesh.castShadow = false;
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = !useImpostor;
 
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
+      const sc = useImpostor ? 1.15 : 1.0;
       dummy.position.set(it.x, it.y, it.z);
       dummy.rotation.set(it.rx, it.ry, it.rz);
-      dummy.scale.set(it.sx, it.sy, it.sz);
+      dummy.scale.set(it.sx * sc, it.sy * sc, it.sz * sc);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
 
-      color.setRGB(it.shade, it.shade, it.shade);
+      color.setRGB(it.shade, it.shade * (useImpostor ? 1.02 : 1.0), it.shade * (useImpostor ? 0.96 : 1.0));
       mesh.setColorAt(i, color);
     }
     mesh.instanceMatrix.needsUpdate = true;
@@ -308,6 +368,11 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
 
   function applyForestBudget(targetCount) {
     const ratio = Math.min(1, targetCount / Math.max(1, totalPlaced));
+    if (heroTrunkIM && heroCanopyIM) {
+      const hc = Math.round(heroTrunkMax * ratio);
+      heroTrunkIM.count = hc;
+      heroCanopyIM.count = hc;
+    }
     for (const q of quadMeshes) {
       q.mesh.count = Math.round(q.maxCount * ratio);
     }
@@ -315,16 +380,16 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
   applyForestBudget(tier.forestCount);
 
   // =========================================================================
-  // 2. 3D HIGHLAND GRASS & HEATHER TUFTS (Curved 3D Blades on PC Ultra)
+  // 2. CLUSTERED 3D HIGHLAND GRASS & HEATHER TUFTS (Ground-Matched on PC Ultra)
   // =========================================================================
-  const maxGrass = isUltra ? 14000 : 2600;
+  const maxGrass = isUltra ? 18000 : 2600;
   let grassGeo;
   let grassMat;
   if (isUltra) {
     grassGeo = buildCurvedGrassBladeGeo();
     grassMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
-      roughness: 0.76,
+      roughness: 0.82,
       metalness: 0.02,
       side: THREE.DoubleSide,
     });
@@ -343,8 +408,8 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
            vec4 bBase = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
            float wind = sin(uTime * 2.1 + bBase.x * 0.28 + bBase.z * 0.22) + 0.5 * cos(uTime * 3.6 + bBase.x * 0.65);
            float tip = uv.y;
-           transformed.x += wind * 0.16 * tip * tip;
-           transformed.z += wind * 0.08 * tip * tip;
+           transformed.x += wind * 0.08 * tip * tip;
+           transformed.z += wind * 0.04 * tip * tip;
            vBladeTip = tip;`,
         );
       shader.fragmentShader = shader.fragmentShader
@@ -356,13 +421,13 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
-           diffuseColor.rgb *= mix(0.32, 1.24, smoothstep(0.0, 0.85, vBladeTip));`,
+           diffuseColor.rgb *= mix(0.58, 1.14, smoothstep(0.0, 0.85, vBladeTip));`,
         );
     };
-    grassMat.customProgramCacheKey = () => 'hogwarts_grass_blades_ultra';
+    grassMat.customProgramCacheKey = () => 'hogwarts_grass_blades_ultra_v2';
   } else {
-    const gPlane = new THREE.PlaneGeometry(1.1, 0.75);
-    gPlane.translate(0, 0.36, 0);
+    const gPlane = new THREE.PlaneGeometry(0.9, 0.55);
+    gPlane.translate(0, 0.26, 0);
     const g1 = gPlane.clone().toNonIndexed();
     const g2 = gPlane.clone().toNonIndexed();
     g2.rotateY(Math.PI / 2);
@@ -381,41 +446,72 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
 
   const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, maxGrass);
   grassInst.receiveShadow = true;
-  const gCol1 = new THREE.Color('#4c6731');
-  const gCol2 = new THREE.Color('#7a8943');
-  const gColHeather = new THREE.Color('#6f5865');
+  // Ground-matched Highland fescue, olive moss, & purple-grey heather tones
+  const gCol1 = new THREE.Color('#4a5b35');
+  const gCol2 = new THREE.Color('#646540');
+  const gColHeather = new THREE.Color('#5c4a4e');
   let placedGrass = 0;
-  let grassTries = 0;
-  const maxGrassTries = isUltra ? 48000 : 9500;
-  while (placedGrass < maxGrass && grassTries < maxGrassTries) {
-    grassTries++;
-    const zone = grassTries % 4;
-    let x, z;
+
+  // Spatial clumps near courtyard edges, Hagrid's footpath borders, boathouse bank & forest glades
+  const clusters = [];
+  let clusterTries = 0;
+  const targetClusters = isUltra ? 360 : 90;
+  while (clusters.length < targetClusters && clusterTries < 4000) {
+    clusterTries++;
+    const zone = clusterTries % 4;
+    let cx, cz;
     if (zone === 0) {
-      x = 55 + rand() * 95;
-      z = -35 + rand() * 105;
+      cx = 54 + rand() * 88;
+      cz = -30 + rand() * 98;
     } else if (zone === 1) {
-      x = -190 + rand() * 100;
-      z = -110 + rand() * 100;
+      cx = -182 + rand() * 96;
+      cz = -104 + rand() * 92;
     } else {
-      x = -90 + rand() * 210;
-      z = -80 + rand() * 170;
+      cx = -85 + rand() * 198;
+      cz = -75 + rand() * 162;
     }
+    const ch = sampleHeight(cx, cz);
+    if (ch < 1.3 || ch > 34) continue;
+    if (cx > -34 && cx < 48 && cz > -42 && cz < 26) continue;
+    if (Math.hypot(cx + 142, cz + 62) < 28) continue;
+    const dxH = (sampleHeight(cx + 1.5, cz) - sampleHeight(cx - 1.5, cz)) / 3.0;
+    const dzH = (sampleHeight(cx, cz + 1.5) - sampleHeight(cx, cz - 1.5)) / 3.0;
+    if (Math.hypot(dxH, dzH) > 0.65) continue; // skip cliff faces
+    clusters.push({
+      cx,
+      cz,
+      r: isUltra ? 2.8 + rand() * 5.2 : 3.0 + rand() * 4.5,
+      tintBias: rand(),
+      isHeather: rand() < 0.12,
+    });
+  }
+
+  let grassTries = 0;
+  const maxGrassTries = isUltra ? 52000 : 8500;
+  while (placedGrass < maxGrass && grassTries < maxGrassTries && clusters.length > 0) {
+    grassTries++;
+    const cl = clusters[grassTries % clusters.length];
+    const ang = rand() * Math.PI * 2;
+    const rad = Math.pow(rand(), 1.35) * cl.r;
+    const x = cl.cx + Math.cos(ang) * rad;
+    const z = cl.cz + Math.sin(ang) * rad;
 
     const h = sampleHeight(x, z);
     if (h < 1.2 || h > 36) continue;
     if (x > -34 && x < 48 && z > -42 && z < 26) continue;
     if (Math.hypot(x + 142, z + 62) < 28) continue;
 
-    const gs = isUltra ? 0.72 + rand() * 0.95 : 0.8 + rand() * 0.85;
-    dummy.position.set(x, h - 0.06, z);
-    dummy.rotation.set(0, rand() * Math.PI * 2, isUltra ? (rand() - 0.5) * 0.16 : 0);
-    dummy.scale.set(gs, gs * (isUltra ? 0.8 + rand() * 0.65 : 1.0), gs);
+    const gs = isUltra ? 0.75 + rand() * 0.52 : 0.78 + rand() * 0.48;
+    dummy.position.set(x, h - 0.04, z);
+    dummy.rotation.set((rand() - 0.5) * 0.14, rand() * Math.PI * 2, (rand() - 0.5) * 0.14);
+    dummy.scale.set(gs * (0.9 + rand() * 0.3), gs * (0.82 + rand() * 0.46), gs * (0.9 + rand() * 0.3));
     dummy.updateMatrix();
     grassInst.setMatrixAt(placedGrass, dummy.matrix);
     if (isUltra) {
-      color.copy(gCol1).lerp(gCol2, rand());
-      if (rand() < 0.08) color.lerp(gColHeather, 0.75);
+      color.copy(gCol1).lerp(gCol2, THREE.MathUtils.clamp(cl.tintBias * 0.7 + rand() * 0.3, 0, 1));
+      if (cl.isHeather && rand() < 0.45) color.lerp(gColHeather, 0.72);
+      const inForestSlope = (x > 58 || z < -72) && h > 4.5 && h < 52;
+      if (inForestSlope) color.multiplyScalar(0.72);
       grassInst.setColorAt(placedGrass, color);
     }
     placedGrass++;
@@ -736,6 +832,16 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
       warmWinMat.emissiveIntensity = cfg.windowEmissive;
       hagLight.intensity = cfg.windowEmissive > 0.1 ? 55 : 0;
       quidLight.intensity = cfg.windowEmissive > 0.1 ? 240 : 0;
+      if (impostorMat) {
+        impostorMat.uniforms.uSunDir.value.copy(cfg.sunDir);
+        impostorMat.uniforms.uSunColor.value.copy(cfg.sunColor);
+        impostorMat.uniforms.uSunIntensity.value = cfg.sunIntensity ?? 3.0;
+        impostorMat.uniforms.uHemiSky.value.copy(cfg.hemiSky);
+        impostorMat.uniforms.uHemiGround.value.copy(cfg.hemiGround);
+        impostorMat.uniforms.uHemiIntensity.value = cfg.hemiIntensity ?? 1.2;
+        impostorMat.uniforms.uFogColor.value.copy(cfg.fogColor);
+        impostorMat.uniforms.uFogDensity.value = cfg.fogDensity;
+      }
     },
     update(dt, elapsed) {
       windUniforms.uTime.value = elapsed;
@@ -743,6 +849,12 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey }) 
       for (const item of mistMeshes) {
         if (!item.mesh.visible) continue;
         item.mesh.position.x = item.baseX + Math.sin(elapsed * 0.08 * item.speed + item.phase) * 14;
+      }
+    },
+    dispose() {
+      if (impostorAtlas) {
+        impostorAtlas.dispose();
+        impostorAtlas = null;
       }
     },
   };

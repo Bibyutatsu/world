@@ -3,8 +3,8 @@ import * as THREE from 'three';
 const texCache = new Map();
 
 /**
- * Loads a texture with lossless-sharp hardware anisotropy and proper color space,
- * cached by URL + color space.
+ * Loads a texture with hardware anisotropy and proper color space,
+ * cached by URL + parameters (used in Scratch Component Lab).
  */
 export function loadUltraTexture(loader, url, { srgb = false, repeatX = 1, repeatY = 1, clamp = false, maxAniso = 8 } = {}) {
   const key = `${url}|${srgb}|${repeatX}|${repeatY}|${clamp}`;
@@ -29,15 +29,66 @@ export function loadUltraTexture(loader, url, { srgb = false, repeatX = 1, repea
 }
 
 /**
+ * Compact GLSL ES 3.00 3-tap triangle/hex stochastic de-tiling sampler.
+ * Eliminates repeating tile seams on organic ground/rock/moss without ghosting masonry courses.
+ * Uses textureGrad with original screen-space derivatives so mipmaps never produce cell seam lines.
+ */
+export const GLSL_HEX_TILE_HELPERS = /* glsl */ `
+vec2 hexHash2(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+vec4 sampleHexDetiled(sampler2D tex, vec2 uv) {
+  vec2 ddx = dFdx(uv);
+  vec2 ddy = dFdy(uv);
+
+  // Skew into equilateral triangle grid
+  const float s = 1.7320508; // sqrt(3)
+  vec2 skewUv = mat2(1.0, 0.0, -0.57735027, 1.15470054) * uv * 3.464;
+  vec2 cell = floor(skewUv);
+  vec3 frac = vec3(skewUv - cell, 0.0);
+  frac.z = 1.0 - frac.x - frac.y;
+
+  vec2 i1, i2, i3;
+  vec3 w;
+  if (frac.z > 0.0) {
+    i1 = cell;
+    i2 = cell + vec2(1.0, 0.0);
+    i3 = cell + vec2(0.0, 1.0);
+    w = vec3(frac.z, frac.x, frac.y);
+  } else {
+    i1 = cell + vec2(1.0, 1.0);
+    i2 = cell + vec2(1.0, 0.0);
+    i3 = cell + vec2(0.0, 1.0);
+    w = vec3(-frac.z, 1.0 - frac.y, 1.0 - frac.x);
+  }
+
+  vec2 off1 = hexHash2(i1);
+  vec2 off2 = hexHash2(i2);
+  vec2 off3 = hexHash2(i3);
+
+  vec4 c1 = textureGrad(tex, uv + off1, ddx, ddy);
+  vec4 c2 = textureGrad(tex, uv + off2, ddx, ddy);
+  vec4 c3 = textureGrad(tex, uv + off3, ddx, ddy);
+
+  // Contrast-preserving weight sharpening
+  w = pow(max(w, vec3(0.0001)), vec3(4.5));
+  w /= (w.x + w.y + w.z);
+  return c1 * w.x + c2 * w.y + c3 * w.z;
+}
+`;
+
+/**
  * Enhances stone/slate MeshStandardMaterial with:
  * - Screen-space derivative cotangent Parallax Occlusion Mapping (POM) using a heightmap
- *   (no tangent vertex attribute required — works cleanly on Box/Cylinder/Extrude/Triplanar UVs)
  * - World-space macro weathering, rainwater streaks, moss near cliff bases, and overhang darkening
  */
 export function applyPomWeatheringShader(
   material,
   heightMap,
-  { pomScale = 0.038, pomSteps = 10, baseMossY = 2.0, mossAmount = 0.45 } = {},
+  { pomScale = 0.038, pomSteps = 8, baseMossY = 2.0, mossAmount = 0.45 } = {},
 ) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uHeightMap = { value: heightMap };
@@ -89,6 +140,8 @@ export function applyPomWeatheringShader(
          }
 
          vec2 computePomUv(vec2 baseUv, vec3 worldPos, vec3 worldN) {
+           float camDist = length(cameraPosition - worldPos);
+           if (camDist > 120.0) return baseUv;
            vec3 V = normalize(cameraPosition - worldPos);
            vec3 dp1 = dFdx(worldPos);
            vec3 dp2 = dFdy(worldPos);
@@ -103,8 +156,9 @@ export function applyPomWeatheringShader(
            T *= invmax;
            B *= invmax;
            vec3 viewTS = vec3(dot(T, V), dot(B, V), dot(N, V));
-           float vz = max(abs(viewTS.z), 0.25);
-           vec2 P = (viewTS.xy / vz) * uPomScale;
+           float vz = max(abs(viewTS.z), 0.28);
+           float distFade = 1.0 - smoothstep(45.0, 120.0, camDist);
+           vec2 P = (viewTS.xy / vz) * (uPomScale * distFade);
            float layerDepth = 1.0 / ${pomSteps}.0;
            vec2 deltaUv = P * layerDepth;
            vec2 curUv = baseUv;
@@ -131,7 +185,6 @@ export function applyPomWeatheringShader(
            vec4 sampledDiffuseColor = texture2D(map, pomUv);
            diffuseColor *= sampledDiffuseColor;
          #endif
-         // Subtle mortar self-shadowing from heightmap
          diffuseColor.rgb *= mix(0.68, 1.06, smoothstep(0.12, 0.72, pomHeight));
 
          float macro = uSmooth(vPomWorldPos * 0.14) * 0.65 + uSmooth(vPomWorldPos * 0.42) * 0.35;
@@ -220,19 +273,16 @@ export function createGothicWindowMaterial({ emissiveIntensity = 1.2 } = {}) {
         vec3 N = normalize(vWorldNorm);
         vec3 V = normalize(cameraPosition - vWorldPos);
 
-        // Tangent basis for interior room raycast
         vec3 up = abs(N.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
         vec3 T = normalize(cross(up, N));
         vec3 B = cross(N, T);
         vec3 viewTS = vec3(dot(T, V), dot(B, V), max(abs(dot(N, V)), 0.2));
 
-        // Raymarch/intersect virtual room box behind pane (depth = 1.15)
         vec2 p = vUv * 2.0 - 1.0;
         vec2 rayXY = -(viewTS.xy / viewTS.z);
         float roomDepth = 1.15;
         vec2 backUv = p + rayXY * roomDepth;
 
-        // Virtual interior warm ceiling/wall gradient + subtle stone vault ribbing
         float vault = smoothstep(1.2, 0.15, length(backUv * vec2(0.85, 0.65)));
         float candleFlicker = 0.92 + 0.08 * sin(uTime * 3.7 + vWorldPos.x * 2.1 + vWorldPos.z * 1.7);
         float chandelier = smoothstep(0.45, 0.0, length(backUv - vec2(0.0, 0.18)));
@@ -240,7 +290,6 @@ export function createGothicWindowMaterial({ emissiveIntensity = 1.2 } = {}) {
         vec3 interiorLit = mix(vec3(0.06, 0.045, 0.035), uCandleColor * 1.45, vault * 0.55 + chandelier * 0.95);
         interiorLit *= candleFlicker * max(0.18, uEmissiveIntensity);
 
-        // Diamond leaded glass lattice + stone tracery border
         vec2 grid = vUv * vec2(6.0, 12.0);
         float diag1 = abs(fract(grid.x + grid.y) - 0.5);
         float diag2 = abs(fract(grid.x - grid.y) - 0.5);
@@ -248,7 +297,6 @@ export function createGothicWindowMaterial({ emissiveIntensity = 1.2 } = {}) {
         float archFrame = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.94, vUv.x) *
                           smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.94, vUv.y);
 
-        // Subtle glass pane variation & Fresnel sky reflection
         vec2 cell = floor(vec2(grid.x + grid.y, grid.x - grid.y));
         float paneVar = 0.85 + 0.25 * hash21(cell);
         float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.2);

@@ -23,16 +23,24 @@ const chkCsm = document.getElementById('chk-csm');
 const chkN8ao = document.getElementById('chk-n8ao');
 const chkGodrays = document.getElementById('chk-godrays');
 const chkBloom = document.getElementById('chk-bloom');
+const chkSmaa = document.getElementById('chk-smaa');
 const chkAgx = document.getElementById('chk-agx');
+const chkReflect = document.getElementById('chk-reflect');
 const chkWire = document.getElementById('chk-wire');
+const dprSelect = document.getElementById('dpr-select');
 const labStats = document.getElementById('lab-stats');
 const compNotes = document.getElementById('comp-notes');
+
+function getActiveDpr() {
+  const target = parseFloat(dprSelect?.value || '1.25');
+  return Math.min(window.devicePixelRatio || 1, target);
+}
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(getActiveDpr());
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -154,6 +162,7 @@ function syncPipeline() {
       n8ao: chkN8ao.checked,
       godrays: chkGodrays.checked,
       bloom: chkBloom.checked,
+      smaa: chkSmaa.checked,
       agx: chkAgx.checked,
       aoRadius: 1.45,
       aoIntensity: 2.5,
@@ -209,7 +218,7 @@ async function loadComponent(resetCam = true) {
   setupLighting();
   const cfg = ATMOS_PRESETS[currentAtmo];
   const builder = COMPONENT_BUILDERS[currentCompId];
-  const built = await builder({ mode: currentMode, atmoKey: currentAtmo, atmoCfg: cfg });
+  const built = await builder({ mode: currentMode, atmoKey: currentAtmo, atmoCfg: cfg, renderer });
   if (token !== loadToken) {
     built.dispose?.();
     return;
@@ -233,6 +242,7 @@ async function loadComponent(resetCam = true) {
   scene.add(activeComp.group);
 
   if (chkWire.checked) applyWireframe(true);
+  activeComp?.setReflectEnabled?.(chkReflect.checked);
   if (resetCam && activeComp.cameraPreset) {
     camera.position.copy(activeComp.cameraPreset.position);
     controls.target.copy(activeComp.cameraPreset.target);
@@ -277,9 +287,18 @@ atmoGroup.addEventListener('click', (e) => {
 });
 
 chkCsm.addEventListener('change', () => loadComponent(false));
-for (const chk of [chkN8ao, chkGodrays, chkBloom, chkAgx]) {
+for (const chk of [chkN8ao, chkGodrays, chkBloom, chkSmaa, chkAgx]) {
   chk.addEventListener('change', () => syncPipeline());
 }
+chkReflect.addEventListener('change', () => activeComp?.setReflectEnabled?.(chkReflect.checked));
+dprSelect.addEventListener('change', () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.setPixelRatio(getActiveDpr());
+  renderer.setSize(w, h);
+  post.setSize(w, h);
+  syncPipeline();
+});
 chkWire.addEventListener('change', () => applyWireframe(chkWire.checked));
 
 window.addEventListener('keydown', (e) => {
@@ -297,6 +316,7 @@ window.addEventListener('resize', () => {
   const h = window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(getActiveDpr());
   renderer.setSize(w, h);
   post.setSize(w, h);
   csm?.updateFrustums();

@@ -2,25 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applyStoneWeatheringShader } from '../../scenes/hogwarts/shaders.js';
 import { applyPomWeatheringShader, createGothicWindowMaterial, loadUltraTexture } from '../../ultra/materials.js';
-
-function applyWorldTriplanarUvs(geo, tileMeters = 3.2) {
-  const pos = geo.attributes.position;
-  const norm = geo.attributes.normal;
-  const uv = geo.attributes.uv;
-  if (!uv) return;
-  const inv = 1.0 / tileMeters;
-  for (let i = 0; i < pos.count; i++) {
-    const px = pos.getX(i);
-    const py = pos.getY(i);
-    const pz = pos.getZ(i);
-    const ax = Math.abs(norm.getX(i));
-    const ay = Math.abs(norm.getY(i));
-    const az = Math.abs(norm.getZ(i));
-    if (ay >= ax && ay >= az) uv.setXY(i, px * inv, pz * inv);
-    else if (ax >= az) uv.setXY(i, pz * inv, py * inv);
-    else uv.setXY(i, px * inv, py * inv);
-  }
-}
+import { applyTriangleTriplanarUvs, applyCylindricalUvs } from '../../ultra/csmHelper.js';
 
 class Batcher {
   constructor() {
@@ -31,7 +13,7 @@ class Batcher {
     this._p = new THREE.Vector3();
     this._s = new THREE.Vector3(1, 1, 1);
   }
-  add(bucket, rawGeo, x, y, z, rx = 0, ry = 0, rz = 0, tileMeters = 3.2) {
+  add(bucket, rawGeo, x, y, z, rx = 0, ry = 0, rz = 0, uvSpec = 3.2) {
     const g = rawGeo.index ? rawGeo.toNonIndexed() : rawGeo.clone();
     if (!g.attributes.normal) g.computeVertexNormals();
     this._p.set(x, y, z);
@@ -39,7 +21,13 @@ class Batcher {
     this._q.setFromEuler(this._e);
     this._m.compose(this._p, this._q, this._s);
     g.applyMatrix4(this._m);
-    if (tileMeters > 0) applyWorldTriplanarUvs(g, tileMeters);
+    if (g.attributes.uv) {
+      if (typeof uvSpec === 'object' && uvSpec !== null && uvSpec.cylindrical) {
+        applyCylindricalUvs(g, x, z, uvSpec.radius, uvSpec.tileMeters ?? 3.2, uvSpec.vSlopeScale ?? 1.0);
+      } else if (typeof uvSpec === 'number' && uvSpec > 0) {
+        applyTriangleTriplanarUvs(g, uvSpec);
+      }
+    }
     if (!this.buckets.has(bucket)) this.buckets.set(bucket, []);
     this.buckets.get(bucket).push(g);
     rawGeo.dispose();
@@ -263,9 +251,9 @@ export async function createCastleMasonryComponent({ mode, atmoCfg }) {
   const tx = -7.8;
   const tz = 9.8;
   const segs = isUltra ? 36 : 16;
-  b.add('stone', new THREE.CylinderGeometry(3.2, 3.6, 17.5, segs), tx, 8.75, tz, 0, 0, 0, 3.4);
-  b.add('stone', new THREE.CylinderGeometry(3.55, 3.25, 1.2, segs), tx, 17.8, tz, 0, 0, 0, 3.2);
-  b.add('slate', new THREE.ConeGeometry(3.85, 8.4, segs), tx, 22.5, tz, 0, 0, 0, 3.0);
+  b.add('stone', new THREE.CylinderGeometry(3.2, 3.6, 17.5, segs), tx, 8.75, tz, 0, 0, 0, { cylindrical: true, radius: 3.4, tileMeters: 3.4 });
+  b.add('stone', new THREE.CylinderGeometry(3.55, 3.25, 1.2, segs), tx, 17.8, tz, 0, 0, 0, { cylindrical: true, radius: 3.4, tileMeters: 3.2 });
+  b.add('slate', new THREE.ConeGeometry(3.85, 8.4, segs), tx, 22.5, tz, 0, 0, 0, { cylindrical: true, radius: 2.3, tileMeters: 3.0, vSlopeScale: 1.1 });
   if (isUltra) {
     // Battlements + corbel rings + roof dormers
     for (let i = 0; i < 14; i++) {

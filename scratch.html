@@ -40,10 +40,20 @@
       <div class="lab-row lab-toggles">
         <label class="chk"><input type="checkbox" id="chk-csm" checked /> CSM Shadows</label>
         <label class="chk"><input type="checkbox" id="chk-n8ao" checked /> N8AO</label>
-        <label class="chk"><input type="checkbox" id="chk-godrays" checked /> Godrays</label>
         <label class="chk"><input type="checkbox" id="chk-bloom" checked /> Selective Bloom</label>
+        <label class="chk"><input type="checkbox" id="chk-smaa" checked /> SMAA</label>
         <label class="chk"><input type="checkbox" id="chk-agx" checked /> AgX ToneMap</label>
+        <label class="chk"><input type="checkbox" id="chk-reflect" checked /> Reflector</label>
+        <label class="chk"><input type="checkbox" id="chk-godrays" /> Godrays</label>
         <label class="chk"><input type="checkbox" id="chk-wire" /> Wireframe</label>
+        <label class="lab-label" for="dpr-select">DPR</label>
+        <select id="dpr-select" class="lab-select">
+          <option value="1">1.0x</option>
+          <option value="1.25" selected>1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="1.75">1.75x</option>
+          <option value="2">2.0x</option>
+        </select>
         <span id="lab-stats" class="lab-stats">-- FPS · -- dc · -- tris</span>
       </div>
     </header>

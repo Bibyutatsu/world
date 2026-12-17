@@ -1,36 +1,62 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadUltraTexture } from '../../ultra/materials.js';
+import { ATMOS_PRESETS } from '../../scenes/hogwarts/shaders.js';
+import { GLSL_HEX_TILE_HELPERS, loadUltraTexture } from '../../ultra/materials.js';
+import {
+  bakeTreeOctahedralImpostor,
+  createOctahedralImpostorMaterial,
+} from '../../ultra/octahedralImpostor.js';
 
 function build3DScotsPineGeometries() {
   // Tapered slightly crooked Scots pine trunk
-  const trunk = new THREE.CylinderGeometry(0.04, 0.34, 9.6, 8, 5);
+  const trunk = new THREE.CylinderGeometry(0.05, 0.36, 9.6, 7, 4);
   trunk.translate(0, 4.8, 0);
   const tPos = trunk.attributes.position;
   for (let i = 0; i < tPos.count; i++) {
     const y = tPos.getY(i);
-    tPos.setX(i, tPos.getX(i) + Math.sin(y * 0.42) * 0.14);
+    tPos.setX(i, tPos.getX(i) + Math.sin(y * 0.42) * 0.16);
+    tPos.setZ(i, tPos.getZ(i) + Math.cos(y * 0.35) * 0.08);
   }
   trunk.computeVertexNormals();
 
-  // Layered 3D drooping bough whorl cards (bare lower trunk, dense natural crown)
+  let pSeed = 9187;
+  const pRand = () => {
+    pSeed = (pSeed * 16807) % 2147483647;
+    return (pSeed - 1) / 2147483646;
+  };
+
+  // Crossed dihedral 3D bough sprays (volumetric from both top-down & side views)
   const boughs = [];
-  const tiers = 11;
+  const tiers = 8;
   for (let t = 0; t < tiers; t++) {
     const frac = t / (tiers - 1);
-    const y = 3.1 + frac * 6.9;
-    const radius = (1.0 - frac * 0.78) * 2.85 + 0.42;
-    const branchesInTier = t < 6 ? 4 : 3;
+    const y = 3.0 + frac * 6.5;
+    const radius = (1.0 - frac * 0.72) * 2.8 + 0.52;
+    const branchesInTier = t < 4 ? 4 : 3;
     for (let b = 0; b < branchesInTier; b++) {
-      const yaw = (b / branchesInTier) * Math.PI * 2 + t * 0.85;
-      const card = new THREE.PlaneGeometry(radius * 1.45, radius * 1.25);
-      card.translate(0, radius * 0.52, 0);
-      card.rotateX(Math.PI * 0.5 + 0.36 - frac * 0.14);
-      card.rotateY(yaw);
-      card.translate(0, y, 0);
-      boughs.push(card.toNonIndexed());
-      card.dispose();
+      const yaw = (b / branchesInTier) * Math.PI * 2 + t * 0.94 + (pRand() - 0.5) * 0.38;
+      const bLen = radius * (0.88 + pRand() * 0.3);
+      const pitch = Math.PI * 0.5 + 0.22 - frac * 0.34 + (pRand() - 0.5) * 0.2;
+      for (const roll of [-0.58, 0.58]) {
+        const card = new THREE.PlaneGeometry(bLen * 1.28, bLen * 1.22);
+        card.translate(0, bLen * 0.48, 0);
+        card.rotateY(roll);
+        card.rotateX(pitch + (roll > 0 ? 0.08 : -0.06));
+        card.rotateY(yaw);
+        card.translate(0, y + (pRand() - 0.5) * 0.22, 0);
+        boughs.push(card.toNonIndexed());
+        card.dispose();
+      }
     }
+  }
+  for (const apexYaw of [0.2, 1.77]) {
+    const apex = new THREE.PlaneGeometry(1.5, 1.65);
+    apex.translate(0, 0.72, 0);
+    apex.rotateX(0.32);
+    apex.rotateY(apexYaw);
+    apex.translate(0, 9.0, 0);
+    boughs.push(apex.toNonIndexed());
+    apex.dispose();
   }
   const canopyGeo = mergeGeometries(boughs, false);
   for (const g of boughs) g.dispose();
@@ -38,37 +64,56 @@ function build3DScotsPineGeometries() {
 }
 
 function buildCurvedGrassBladeGeo() {
-  // 5-vertex curved grass blade with vertex color AO factor in uv.y
-  const positions = new Float32Array([
-    -0.06, 0.0, 0.0,
-     0.06, 0.0, 0.0,
-    -0.045, 0.38, 0.04,
-     0.045, 0.38, 0.04,
-     0.0, 0.85, 0.16,
-  ]);
-  const normals = new Float32Array([
-    0, 0.25, 1,
-    0, 0.25, 1,
-    0, 0.35, 0.94,
-    0, 0.35, 0.94,
-    0, 0.5, 0.86,
-  ]);
-  const uvs = new Float32Array([
-    0, 0,
-    1, 0,
-    0, 0.5,
-    1, 0.5,
-    0.5, 1,
-  ]);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
-  return geo;
+  // Compact 5-blade arched Highland grass tussock (0.22-0.36m base height)
+  const blades = [];
+  const angles = [0.0, 1.25, 2.51, 3.77, 5.03];
+  const tilts = [0.22, 0.34, 0.19, 0.38, 0.27];
+  const heights = [0.34, 0.26, 0.31, 0.23, 0.29];
+  const bends = [0.09, 0.12, 0.08, 0.13, 0.1];
+  for (let b = 0; b < 5; b++) {
+    const h = heights[b];
+    const bend = bends[b];
+    const positions = new Float32Array([
+      -0.042, 0.0, 0.0,
+       0.042, 0.0, 0.0,
+      -0.028, 0.52 * h, bend * 0.35,
+       0.028, 0.52 * h, bend * 0.35,
+       0.0, h, bend,
+    ]);
+    const normals = new Float32Array([
+      0, 0.3, 0.95,
+      0, 0.3, 0.95,
+      0, 0.45, 0.89,
+      0, 0.45, 0.89,
+      0, 0.65, 0.76,
+    ]);
+    const uvs = new Float32Array([
+      0, 0,
+      1, 0,
+      0, 0.5,
+      1, 0.5,
+      0.5, 1,
+    ]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
+    const nonIdx = g.toNonIndexed();
+    g.dispose();
+    nonIdx.rotateX(tilts[b]);
+    nonIdx.rotateY(angles[b]);
+    const offsetR = b === 0 ? 0.02 : 0.075;
+    nonIdx.translate(Math.sin(angles[b]) * offsetR, 0, Math.cos(angles[b]) * offsetR);
+    blades.push(nonIdx);
+  }
+  const merged = mergeGeometries(blades, false);
+  for (const bg of blades) bg.dispose();
+  return merged;
 }
 
-export async function createFoliageForestComponent({ mode }) {
+export async function createFoliageForestComponent({ mode, renderer = null, atmoKey = 'sunny', atmoCfg = null }) {
+  const activeCfg = atmoCfg || ATMOS_PRESETS[atmoKey] || ATMOS_PRESETS.sunny;
   const group = new THREE.Group();
   const isUltra = mode === 'ultra';
   const loader = new THREE.TextureLoader();
@@ -110,18 +155,31 @@ export async function createFoliageForestComponent({ mode }) {
     roughness: 0.94,
     metalness: 0.02,
   });
+  if (isUltra) {
+    groundMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vFloorWPos;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvFloorWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vFloorWPos;\n${GLSL_HEX_TILE_HELPERS}`)
+        .replace('#include <map_fragment>', '#ifdef USE_MAP\n diffuseColor *= sampleHexDetiled(map, vFloorWPos.xz * 0.14);\n#endif');
+    };
+    groundMat.customProgramCacheKey = () => 'scratch_foliage_floor_hex';
+  }
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.receiveShadow = true;
   group.add(ground);
 
   const windUniforms = { uTime: { value: 0 } };
+  let impostorAtlas = null;
+  let impostorMat = null;
   let seed = 777;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
 
-  const treeCount = 140;
+  const treeCount = 100;
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
 
@@ -172,10 +230,10 @@ export async function createFoliageForestComponent({ mode }) {
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
-           // Darken inner shaded core, brighten sun-kissed upper needles
-           diffuseColor.rgb *= mix(0.65, 1.18, vCanopyH);`,
+           diffuseColor.rgb *= mix(0.68, 1.16, vCanopyH);`,
         );
     };
+    canopyMat.customProgramCacheKey = () => 'scratch_3d_pine_canopy_v2';
 
     const trunkIM = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
     const canopyIM = new THREE.InstancedMesh(canopyGeo, canopyMat, treeCount);
@@ -187,10 +245,10 @@ export async function createFoliageForestComponent({ mode }) {
     let placed = 0;
     while (placed < treeCount) {
       const a = rand() * Math.PI * 2;
-      const r = 7.5 + Math.sqrt(rand()) * 25.0;
+      const r = 6.5 + Math.sqrt(rand()) * 15.5;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const s = 0.85 + rand() * 0.72;
+      const s = 0.85 + rand() * 0.65;
       dummy.position.set(x, groundY(x, z) - 0.25, z);
       dummy.rotation.set((rand() - 0.5) * 0.06, rand() * Math.PI * 2, (rand() - 0.5) * 0.06);
       dummy.scale.set(s, s * (0.9 + rand() * 0.25), s);
@@ -207,12 +265,46 @@ export async function createFoliageForestComponent({ mode }) {
     if (canopyIM.instanceColor) canopyIM.instanceColor.needsUpdate = true;
     group.add(trunkIM, canopyIM);
 
-    // 8,000 Curved 3D Instanced Grass Blades in 1 draw call
-    const bladeCount = 8000;
+    // Far arc of runtime-baked Octahedral Impostors behind the hero clearing for side-by-side check
+    if (renderer) {
+      impostorAtlas = bakeTreeOctahedralImpostor(renderer, {
+        trunkGeo,
+        canopyGeo,
+        barkMat: trunkMat,
+        canopyMat,
+        grid: 8,
+        atlasSize: 1024,
+      });
+      impostorMat = createOctahedralImpostorMaterial(impostorAtlas, activeCfg);
+      const impGeo = new THREE.PlaneGeometry(1, 1);
+      const impCount = 44;
+      const impIM = new THREE.InstancedMesh(impGeo, impostorMat, impCount);
+      for (let i = 0; i < impCount; i++) {
+        const a = Math.PI + (i / Math.max(1, impCount - 1) - 0.5) * Math.PI * 1.45;
+        const r = 24.5 + rand() * 8.5;
+        const x = Math.sin(a) * r;
+        const z = Math.cos(a) * r;
+        const s = 0.88 + rand() * 0.55;
+        dummy.position.set(x, groundY(x, z) - 0.25, z);
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+        dummy.scale.set(s, s * (0.9 + rand() * 0.24), s);
+        dummy.updateMatrix();
+        impIM.setMatrixAt(i, dummy.matrix);
+        const shade = 0.74 + rand() * 0.36;
+        color.setRGB(shade, shade * 1.02, shade * 0.96);
+        impIM.setColorAt(i, color);
+      }
+      impIM.instanceMatrix.needsUpdate = true;
+      if (impIM.instanceColor) impIM.instanceColor.needsUpdate = true;
+      group.add(impIM);
+    }
+
+    // 10,000 Clustered Low-Profile 5-Blade Grass Tussocks in 1 draw call (ground-matched palette)
+    const bladeCount = 10000;
     const bladeGeo = buildCurvedGrassBladeGeo();
     const bladeMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
-      roughness: 0.74,
+      roughness: 0.82,
       metalness: 0.02,
       side: THREE.DoubleSide,
     });
@@ -231,8 +323,8 @@ export async function createFoliageForestComponent({ mode }) {
            vec4 bBase = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
            float wind = sin(uTime * 2.2 + bBase.x * 0.38 + bBase.z * 0.29) + 0.5 * cos(uTime * 3.8 + bBase.x * 0.8);
            float tip = uv.y;
-           transformed.x += wind * 0.16 * tip * tip;
-           transformed.z += wind * 0.08 * tip * tip;
+           transformed.x += wind * 0.08 * tip * tip;
+           transformed.z += wind * 0.04 * tip * tip;
            vBladeTip = tip;`,
         );
       shader.fragmentShader = shader.fragmentShader
@@ -244,30 +336,44 @@ export async function createFoliageForestComponent({ mode }) {
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
-           // Root ambient occlusion + sunlit tip sheen
-           diffuseColor.rgb *= mix(0.28, 1.25, smoothstep(0.0, 0.85, vBladeTip));`,
+           diffuseColor.rgb *= mix(0.58, 1.14, smoothstep(0.0, 0.85, vBladeTip));`,
         );
     };
 
     const grassIM = new THREE.InstancedMesh(bladeGeo, bladeMat, bladeCount);
     grassIM.receiveShadow = true;
-    const c1 = new THREE.Color('#4d6832');
-    const c2 = new THREE.Color('#7c8b43');
-    const cHeather = new THREE.Color('#6f5865');
-    for (let i = 0; i < bladeCount; i++) {
+    const c1 = new THREE.Color('#4a5b35');
+    const c2 = new THREE.Color('#646540');
+    const cHeather = new THREE.Color('#5c4a4e');
+
+    const clusters = [];
+    for (let c = 0; c < 95; c++) {
       const a = rand() * Math.PI * 2;
-      const r = Math.sqrt(rand()) * 27.0;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      dummy.position.set(x, groundY(x, z) - 0.03, z);
-      dummy.rotation.set(0, rand() * Math.PI * 2, (rand() - 0.5) * 0.18);
-      const gs = 0.7 + rand() * 0.85;
-      dummy.scale.set(gs, gs * (0.75 + rand() * 0.75), gs);
+      const r = 1.5 + Math.sqrt(rand()) * 22.0;
+      clusters.push({
+        cx: Math.cos(a) * r,
+        cz: Math.sin(a) * r,
+        rad: 1.8 + rand() * 3.2,
+        tintBias: rand(),
+        heather: rand() < 0.14,
+      });
+    }
+
+    for (let i = 0; i < bladeCount; i++) {
+      const cl = clusters[i % clusters.length];
+      const a = rand() * Math.PI * 2;
+      const r = Math.pow(rand(), 1.35) * cl.rad;
+      const x = cl.cx + Math.cos(a) * r;
+      const z = cl.cz + Math.sin(a) * r;
+      dummy.position.set(x, groundY(x, z) - 0.02, z);
+      dummy.rotation.set((rand() - 0.5) * 0.14, rand() * Math.PI * 2, (rand() - 0.5) * 0.14);
+      const gs = 0.78 + rand() * 0.48;
+      dummy.scale.set(gs * (0.9 + rand() * 0.3), gs * (0.82 + rand() * 0.44), gs * (0.9 + rand() * 0.3));
       dummy.updateMatrix();
       grassIM.setMatrixAt(i, dummy.matrix);
 
-      color.copy(c1).lerp(c2, rand());
-      if (rand() < 0.09) color.lerp(cHeather, 0.75);
+      color.copy(c1).lerp(c2, THREE.MathUtils.clamp(cl.tintBias * 0.7 + rand() * 0.3, 0, 1));
+      if (cl.heather && rand() < 0.42) color.lerp(cHeather, 0.7);
       grassIM.setColorAt(i, color);
     }
     grassIM.instanceMatrix.needsUpdate = true;
@@ -348,17 +454,29 @@ export async function createFoliageForestComponent({ mode }) {
   return {
     group,
     cameraPreset: {
-      position: new THREE.Vector3(21, 10.5, 28),
-      target: new THREE.Vector3(0, 3.6, 0),
+      position: new THREE.Vector3(0, 12.5, 29),
+      target: new THREE.Vector3(0, 4.0, -4),
     },
     notes: isUltra
-      ? 'PC Ultra: 3D tapered trunks + angled bough whorls (edge-dilated pine_branch_albedo + normalMap, castShadow, wind sway) + 8,000 curved 3D grass blades in 1 draw call.'
+      ? 'PC Ultra: Crossed dihedral 3D pines + outer 8x8 Octahedral Impostors + 10k clustered ground-matched grass tussocks & hex-detiled forest floor.'
       : 'Legacy: Flat 3-plane pine_tree_card.png billboards (no shadow casting, no wind) + 500 crossed grass cards.',
-    setAtmosphere() {},
+    setAtmosphere(cfg) {
+      if (impostorMat) {
+        impostorMat.uniforms.uSunDir.value.copy(cfg.sunDir);
+        impostorMat.uniforms.uSunColor.value.copy(cfg.sunColor);
+        impostorMat.uniforms.uSunIntensity.value = cfg.sunIntensity ?? 3.0;
+        impostorMat.uniforms.uHemiSky.value.copy(cfg.hemiSky);
+        impostorMat.uniforms.uHemiGround.value.copy(cfg.hemiGround);
+        impostorMat.uniforms.uHemiIntensity.value = cfg.hemiIntensity ?? 1.2;
+        impostorMat.uniforms.uFogColor.value.copy(cfg.fogColor);
+        impostorMat.uniforms.uFogDensity.value = cfg.fogDensity * 0.45;
+      }
+    },
     update(_dt, elapsed) {
       windUniforms.uTime.value = elapsed;
     },
     dispose() {
+      if (impostorAtlas) impostorAtlas.dispose();
       group.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) o.material.dispose();

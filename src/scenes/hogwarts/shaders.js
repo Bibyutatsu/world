@@ -223,7 +223,9 @@ export function createWaterMaterial(quality = 'ultra', atmoKey = 'sunny') {
       void main() {
         vec4 worldPos = modelMatrix * vec4(position, 1.0);
         float depth = max(0.0, worldPos.y - aGroundY);
-        float swell = sin(worldPos.x * 0.09 + uTime * 1.1) * cos(worldPos.z * 0.08 + uTime * 0.9) * 0.06 * smoothstep(0.0, 2.0, depth);
+        float w1 = sin(worldPos.x * 0.073 + worldPos.z * 0.051 + uTime * 1.05);
+        float w2 = cos(worldPos.x * -0.044 + worldPos.z * 0.089 - uTime * 0.85);
+        float swell = (w1 + w2) * 0.032 * smoothstep(0.0, 2.0, depth);
         worldPos.y += swell;
         vWorldPos = worldPos.xyz;
         vDepth = depth;
@@ -248,13 +250,37 @@ export function createWaterMaterial(quality = 'ultra', atmoKey = 'sunny') {
       varying float vDist;
       varying float vDepth;
 
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float vNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
       float waveHeight(vec2 p, float t) {
+        vec2 p1 = mat2(0.866, 0.500, -0.500, 0.866) * p;
+        vec2 p2 = mat2(-0.540, 0.841, -0.841, -0.540) * p;
+        vec2 w = p + vec2(vNoise(p1 * 0.14 + t * 0.07), vNoise(p2 * 0.17 - t * 0.06)) * 1.35;
+        vec2 w1 = mat2(0.866, 0.500, -0.500, 0.866) * w;
+        vec2 w2 = mat2(-0.540, 0.841, -0.841, -0.540) * w;
         float h = 0.0;
-        h += sin(p.x * 0.42 + p.y * 0.26 + t * 1.45) * 0.28;
-        h += sin(p.x * -0.31 + p.y * 0.51 + t * 1.15) * 0.22;
+        h += (vNoise(w1 * 0.46 + vec2(t * 0.24, -t * 0.17)) - 0.5) * 0.46;
+        h += (vNoise(w2 * 1.33 + vec2(-t * 0.31, t * 0.23)) - 0.5) * 0.30;
         #if ULTRA_WATER
-          h += sin(p.x * 1.18 + p.y * 0.88 - t * 2.2) * 0.11;
-          h += cos(p.x * 2.35 - p.y * 1.65 + t * 2.8) * 0.05;
+          vec2 p3 = mat2(0.326, -0.946, 0.946, 0.326) * p;
+          vec2 p4 = mat2(0.951, -0.309, 0.309, 0.951) * p;
+          h += (vNoise(p3 * 3.55 + vec2(t * 0.46, t * 0.19)) - 0.5) * 0.16;
+          h += (vNoise(p4 * 7.80 - vec2(t * 0.62, -t * 0.35)) - 0.5) * 0.08;
         #endif
         return h;
       }
@@ -263,11 +289,11 @@ export function createWaterMaterial(quality = 'ultra', atmoKey = 'sunny') {
         if (vDepth <= 0.01) discard;
 
         vec2 p = vWorldPos.xz;
-        float eps = 0.14;
+        float eps = 0.12;
         float hC = waveHeight(p, uTime);
         float hX = waveHeight(p + vec2(eps, 0.0), uTime);
         float hZ = waveHeight(p + vec2(0.0, eps), uTime);
-        vec3 normal = normalize(vec3((hC - hX) * 0.65, 1.0, (hC - hZ) * 0.65));
+        vec3 normal = normalize(vec3((hC - hX) * 0.95, 1.0, (hC - hZ) * 0.95));
 
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
         float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.5);

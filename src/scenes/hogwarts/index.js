@@ -61,7 +61,9 @@ function createReflectiveLakeMaterial(reflector, atmoCfg) {
         vec3 p = position;
         float depth = max(0.0, 0.0 - aGroundY);
         float damp = smoothstep(0.0, 2.2, depth);
-        p.z += (sin(p.x * 0.55 + uTime * 1.25) * 0.055 + cos(p.y * 0.72 - uTime * 0.95) * 0.045) * damp;
+        float sw1 = sin(p.x * 0.31 + p.y * 0.22 + uTime * 1.15);
+        float sw2 = cos(p.x * -0.24 + p.y * 0.41 - uTime * 0.92);
+        p.z += (sw1 * 0.032 + sw2 * 0.026) * damp;
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vWorldPos = wp.xyz;
         vDepth = depth;
@@ -85,29 +87,40 @@ function createReflectiveLakeMaterial(reflector, atmoCfg) {
       varying vec4 vReflectUv;
 
       float hash21(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
       }
       float vNoise(vec2 p) {
         vec2 i = floor(p);
         vec2 f = fract(p);
         f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash21(i), hash21(i + vec2(1,0)), f.x),
-                   mix(hash21(i + vec2(0,1)), hash21(i + vec2(1,1)), f.x), f.y);
+        return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+                   mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float waveField(vec2 p, float t, out float midOut, out float swellOut) {
+        vec2 p1 = mat2(0.866, 0.500, -0.500, 0.866) * p;
+        vec2 p2 = mat2(-0.540, 0.841, -0.841, -0.540) * p;
+        vec2 w = p + vec2(vNoise(p1 * 0.14 + t * 0.06), vNoise(p2 * 0.17 - t * 0.05)) * 1.25;
+        vec2 w1 = mat2(0.866, 0.500, -0.500, 0.866) * w;
+        vec2 w2 = mat2(-0.540, 0.841, -0.841, -0.540) * w;
+        vec2 p3 = mat2(0.326, -0.946, 0.946, 0.326) * p;
+        vec2 p4 = mat2(0.951, -0.309, 0.309, 0.951) * p;
+        swellOut = vNoise(w1 * 0.56 + vec2(t * 0.24, -t * 0.18));
+        midOut = vNoise(w2 * 1.68 + vec2(-t * 0.33, t * 0.22));
+        float f3 = vNoise(p3 * 4.35 + vec2(t * 0.48, t * 0.16));
+        float f4 = vNoise(p4 * 9.20 - vec2(t * 0.62, -t * 0.32));
+        return swellOut * 0.44 + midOut * 0.28 + f3 * 0.18 + f4 * 0.10;
       }
 
       void main() {
         vec2 p = vWorldPos.xz;
-        float n1 = vNoise(p * 0.72 + vec2(uTime * 0.28, -uTime * 0.2));
-        float n2 = vNoise(p * 2.1 - vec2(uTime * 0.36, uTime * 0.25));
-        float n3 = vNoise(p * 6.2 + vec2(uTime * 0.55, uTime * 0.16));
-        float eps = 0.12;
-        float nx = (vNoise((p + vec2(eps, 0.0)) * 0.72 + vec2(uTime * 0.28, -uTime * 0.2)) - n1) * 0.48 +
-                   (vNoise((p + vec2(eps, 0.0)) * 2.1 - vec2(uTime * 0.36, uTime * 0.25)) - n2) * 0.32 +
-                   (vNoise((p + vec2(eps, 0.0)) * 6.2 + vec2(uTime * 0.55, uTime * 0.16)) - n3) * 0.18;
-        float nz = (vNoise((p + vec2(0.0, eps)) * 0.72 + vec2(uTime * 0.28, -uTime * 0.2)) - n1) * 0.48 +
-                   (vNoise((p + vec2(0.0, eps)) * 2.1 - vec2(uTime * 0.36, uTime * 0.25)) - n2) * 0.32 +
-                   (vNoise((p + vec2(0.0, eps)) * 6.2 + vec2(uTime * 0.55, uTime * 0.16)) - n3) * 0.18;
-        vec3 N = normalize(vec3(-nx * 1.45, 1.0, -nz * 1.45));
+        float midN, swellN, tmpA, tmpB;
+        float hC = waveField(p, uTime, midN, swellN);
+        float eps = 0.11;
+        float hX = waveField(p + vec2(eps, 0.0), uTime, tmpA, tmpB);
+        float hZ = waveField(p + vec2(0.0, eps), uTime, tmpA, tmpB);
+        vec3 N = normalize(vec3((hC - hX) * 1.35, 1.0, (hC - hZ) * 1.35));
         vec3 V = normalize(cameraPosition - vWorldPos);
 
         vec4 projUv = vReflectUv;
@@ -123,8 +136,8 @@ function createReflectiveLakeMaterial(reflector, atmoCfg) {
         float spec = pow(max(dot(N, H), 0.0), 210.0) * 2.2;
 
         float shoreDist = vDepth;
-        float foamBand = (1.0 - smoothstep(0.02, 0.55, shoreDist)) * (0.45 + 0.55 * n2);
-        float rippleFoam = smoothstep(0.55, 0.8, sin(shoreDist * 9.0 - uTime * 2.2 + n1 * 4.0) * 0.5 + 0.5) *
+        float foamBand = (1.0 - smoothstep(0.02, 0.55, shoreDist)) * (0.45 + 0.55 * midN);
+        float rippleFoam = smoothstep(0.55, 0.8, sin(shoreDist * 9.0 - uTime * 2.2 + swellN * 4.0) * 0.5 + 0.5) *
                            (1.0 - smoothstep(0.05, 1.35, shoreDist)) * 0.32;
         float foam = clamp(foamBand + rippleFoam, 0.0, 1.0);
 
@@ -344,8 +357,8 @@ export async function createScene({ scene, camera, renderer, tier, atmosphere })
 
     reflector = new Reflector(new THREE.PlaneGeometry(740, 740), {
       clipBias: 0.003,
-      textureWidth: Math.floor(window.innerWidth * 0.5),
-      textureHeight: Math.floor(window.innerHeight * 0.5),
+      textureWidth: Math.floor(window.innerWidth * 0.42),
+      textureHeight: Math.floor(window.innerHeight * 0.42),
       color: 0xffffff,
     });
     reflector.rotation.x = -Math.PI / 2;
@@ -397,6 +410,7 @@ export async function createScene({ scene, camera, renderer, tier, atmosphere })
     sampleHeight: terrain.sampleHeight,
     tier,
     atmoKey,
+    renderer,
   });
   grounds.setAtmosphere(atmoCfg);
   scene.add(grounds.group);
@@ -567,7 +581,7 @@ export async function createScene({ scene, camera, renderer, tier, atmosphere })
     },
     resize(w, h) {
       if (reflector) {
-        reflector.getRenderTarget().setSize(Math.floor(w * 0.5), Math.floor(h * 0.5));
+        reflector.getRenderTarget().setSize(Math.floor(w * 0.42), Math.floor(h * 0.42));
       }
       csm?.updateFrustums();
     },
@@ -588,6 +602,7 @@ export async function createScene({ scene, camera, renderer, tier, atmosphere })
       creatures.update(dt, elapsed);
     },
     dispose() {
+      grounds.dispose?.();
       if (reflector) {
         reflector.dispose();
         reflector = null;

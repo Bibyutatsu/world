@@ -32,7 +32,7 @@ export async function createBlackLakeWaterComponent({ mode, atmoKey, atmoCfg }) 
   const shoreMat = new THREE.MeshStandardMaterial({
     map: cliffAlbedo,
     normalMap: cliffNormal,
-    color: new THREE.Color('#8e8982'),
+    color: new THREE.Color('#666c73'),
     roughness: 0.9,
   });
   const shore = new THREE.Mesh(shoreGeo, shoreMat);
@@ -75,6 +75,7 @@ export async function createBlackLakeWaterComponent({ mode, atmoKey, atmoCfg }) 
         map: cliffAlbedo,
         normalMap: cliffNormal,
         normalScale: new THREE.Vector2(1.6, 1.6),
+        color: new THREE.Color('#686e75'),
         roughness: 0.9,
       });
       const crags = [
@@ -95,6 +96,7 @@ export async function createBlackLakeWaterComponent({ mode, atmoKey, atmoCfg }) 
   }
 
   let reflector = null;
+  let reflectEnabled = true;
   let waterMat = null;
   let waterMesh = null;
 
@@ -127,10 +129,13 @@ export async function createBlackLakeWaterComponent({ mode, atmoKey, atmoCfg }) 
       depthWrite: true,
       uniforms: {
         uTime: { value: 0 },
+        uUseReflect: { value: 1 },
         uReflectTex: { value: reflector.getRenderTarget().texture },
         uTextureMatrix: { value: reflector.material.uniforms.textureMatrix.value },
         uSunDir: { value: atmoCfg.sunDir.clone() },
         uSunColor: { value: atmoCfg.sunColor.clone() },
+        uSkyZenith: { value: atmoCfg.zenith.clone() },
+        uSkyHorizon: { value: atmoCfg.horizon.clone() },
         uDeepColor: { value: atmoCfg.waterDeep.clone() },
         uShallowColor: { value: atmoCfg.waterShallow.clone() },
       },
@@ -146,8 +151,9 @@ export async function createBlackLakeWaterComponent({ mode, atmoKey, atmoCfg }) 
           vec3 p = position;
           float depth = max(0.0, 0.0 - aGroundY);
           float damp = smoothstep(0.0, 1.8, depth);
-          // Displace along local +Z (which becomes world +Y after -90 deg X rotation)
-          p.z += (sin(p.x * 0.7 + uTime * 1.3) * 0.045 + cos(p.y * 0.9 - uTime * 1.05) * 0.035) * damp;
+          float sw1 = sin(p.x * 0.48 + p.y * 0.29 + uTime * 1.25);
+          float sw2 = cos(p.x * -0.35 + p.y * 0.61 - uTime * 1.0);
+          p.z += (sw1 * 0.032 + sw2 * 0.025) * damp;
           vec4 wp = modelMatrix * vec4(p, 1.0);
           vWorldPos = wp.xyz;
           vDepth = depth;
@@ -157,9 +163,12 @@ export async function createBlackLakeWaterComponent({ mode, atmoKey, atmoCfg }) 
       `,
       fragmentShader: /* glsl */ `
         uniform float uTime;
+        uniform float uUseReflect;
         uniform sampler2D uReflectTex;
         uniform vec3 uSunDir;
         uniform vec3 uSunColor;
+        uniform vec3 uSkyZenith;
+        uniform vec3 uSkyHorizon;
         uniform vec3 uDeepColor;
         uniform vec3 uShallowColor;
         varying float vDepth;
@@ -167,34 +176,47 @@ export async function createBlackLakeWaterComponent({ mode, atmoKey, atmoCfg }) 
         varying vec4 vReflectUv;
 
         float hash21(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
         }
         float vNoise(vec2 p) {
           vec2 i = floor(p);
           vec2 f = fract(p);
           f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash21(i), hash21(i + vec2(1,0)), f.x),
-                     mix(hash21(i + vec2(0,1)), hash21(i + vec2(1,1)), f.x), f.y);
+          return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+                     mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float waveField(vec2 p, float t, out float midOut, out float swellOut) {
+          vec2 p1 = mat2(0.866, 0.500, -0.500, 0.866) * p;
+          vec2 p2 = mat2(-0.540, 0.841, -0.841, -0.540) * p;
+          vec2 w = p + vec2(vNoise(p1 * 0.24 + t * 0.07), vNoise(p2 * 0.27 - t * 0.06)) * 0.9;
+          vec2 w1 = mat2(0.866, 0.500, -0.500, 0.866) * w;
+          vec2 w2 = mat2(-0.540, 0.841, -0.841, -0.540) * w;
+          vec2 p3 = mat2(0.326, -0.946, 0.946, 0.326) * p;
+          vec2 p4 = mat2(0.951, -0.309, 0.309, 0.951) * p;
+          swellOut = vNoise(w1 * 1.15 + vec2(t * 0.32, -t * 0.22));
+          midOut = vNoise(w2 * 3.10 - vec2(t * 0.42, t * 0.31));
+          float f3 = vNoise(p3 * 7.80 + vec2(t * 0.60, t * 0.18));
+          float f4 = vNoise(p4 * 14.5 - vec2(t * 0.72, -t * 0.38));
+          return swellOut * 0.44 + midOut * 0.28 + f3 * 0.18 + f4 * 0.10;
         }
 
         void main() {
           vec2 p = vWorldPos.xz;
-          float n1 = vNoise(p * 1.35 + vec2(uTime * 0.35, -uTime * 0.25));
-          float n2 = vNoise(p * 3.8 - vec2(uTime * 0.42, uTime * 0.31));
-          float n3 = vNoise(p * 9.5 + vec2(uTime * 0.65, uTime * 0.18));
-          float eps = 0.08;
-          float nx = (vNoise((p + vec2(eps, 0.0)) * 1.35 + vec2(uTime * 0.35, -uTime * 0.25)) - n1) * 0.48 +
-                     (vNoise((p + vec2(eps, 0.0)) * 3.8 - vec2(uTime * 0.42, uTime * 0.31)) - n2) * 0.32 +
-                     (vNoise((p + vec2(eps, 0.0)) * 9.5 + vec2(uTime * 0.65, uTime * 0.18)) - n3) * 0.18;
-          float nz = (vNoise((p + vec2(0.0, eps)) * 1.35 + vec2(uTime * 0.35, -uTime * 0.25)) - n1) * 0.48 +
-                     (vNoise((p + vec2(0.0, eps)) * 3.8 - vec2(uTime * 0.42, uTime * 0.31)) - n2) * 0.32 +
-                     (vNoise((p + vec2(0.0, eps)) * 9.5 + vec2(uTime * 0.65, uTime * 0.18)) - n3) * 0.18;
-          vec3 N = normalize(vec3(-nx * 1.5, 1.0, -nz * 1.5));
+          float midN, swellN, tmpA, tmpB;
+          float hC = waveField(p, uTime, midN, swellN);
+          float eps = 0.075;
+          float hX = waveField(p + vec2(eps, 0.0), uTime, tmpA, tmpB);
+          float hZ = waveField(p + vec2(0.0, eps), uTime, tmpA, tmpB);
+          vec3 N = normalize(vec3((hC - hX) * 1.4, 1.0, (hC - hZ) * 1.4));
           vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 reflDir = reflect(-V, N);
+          vec3 analyticSky = mix(uSkyHorizon, uSkyZenith, clamp(reflDir.y * 1.6, 0.0, 1.0));
 
           vec4 projUv = vReflectUv;
           projUv.xy += N.xz * projUv.w * 0.08;
-          vec3 refl = texture2DProj(uReflectTex, projUv).rgb;
+          vec3 refl = uUseReflect > 0.5 ? texture2DProj(uReflectTex, projUv).rgb : analyticSky;
 
           float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 3.8);
           float beer = 1.0 - exp(-vDepth * 0.68);
@@ -205,8 +227,8 @@ export async function createBlackLakeWaterComponent({ mode, atmoKey, atmoCfg }) 
           float spec = pow(max(dot(N, H), 0.0), 220.0) * 2.2;
 
           float shoreDist = vDepth;
-          float foamBand = (1.0 - smoothstep(0.02, 0.42, shoreDist)) * (0.45 + 0.55 * n2);
-          float rippleFoam = smoothstep(0.54, 0.78, sin(shoreDist * 14.0 - uTime * 2.4 + n1 * 4.0) * 0.5 + 0.5) *
+          float foamBand = (1.0 - smoothstep(0.02, 0.42, shoreDist)) * (0.45 + 0.55 * midN);
+          float rippleFoam = smoothstep(0.54, 0.78, sin(shoreDist * 14.0 - uTime * 2.4 + swellN * 4.0) * 0.5 + 0.5) *
                              (1.0 - smoothstep(0.05, 0.95, shoreDist)) * 0.35;
           float foam = clamp(foamBand + rippleFoam, 0.0, 1.0);
 
@@ -222,7 +244,7 @@ export async function createBlackLakeWaterComponent({ mode, atmoKey, atmoCfg }) 
     waterMesh = new THREE.Mesh(waterGeo, waterMat);
     waterMesh.rotation.x = -Math.PI / 2;
     waterMesh.onBeforeRender = (renderer, scene, camera) => {
-      if (!reflector) return;
+      if (!reflector || !reflectEnabled) return;
       waterMesh.visible = false;
       reflector.onBeforeRender(renderer, scene, camera);
       waterMesh.visible = true;
@@ -251,10 +273,18 @@ export async function createBlackLakeWaterComponent({ mode, atmoKey, atmoCfg }) 
     notes: isUltra
       ? 'PC Ultra: Real-time half-res planar Reflector mirroring boathouse, turret, granite cliffs & sky + capillary wave normals + Beer-Lambert depth absorption.'
       : 'Legacy: Analytic gradient sky reflection (does not reflect castle/cliffs) + sine waves.',
+    setReflectEnabled(enabled) {
+      reflectEnabled = Boolean(enabled);
+      if (isUltra && waterMat?.uniforms?.uUseReflect) {
+        waterMat.uniforms.uUseReflect.value = reflectEnabled ? 1 : 0;
+      }
+    },
     setAtmosphere(cfg, key) {
       if (isUltra && waterMat.uniforms) {
         waterMat.uniforms.uSunDir.value.copy(cfg.sunDir);
         waterMat.uniforms.uSunColor.value.copy(cfg.sunColor);
+        waterMat.uniforms.uSkyZenith?.value.copy(cfg.zenith);
+        waterMat.uniforms.uSkyHorizon?.value.copy(cfg.horizon);
         waterMat.uniforms.uDeepColor.value.copy(cfg.waterDeep);
         waterMat.uniforms.uShallowColor.value.copy(cfg.waterShallow);
       } else if (waterMat.uniforms?.uSkyZenith) {
