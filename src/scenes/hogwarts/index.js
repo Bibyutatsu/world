@@ -158,7 +158,8 @@ function createReflectiveLakeMaterial(reflector, atmoCfg) {
 
 export async function createScene({ scene, camera, renderer, tier, atmosphere }) {
   const isUltra = tier?.id === 'pcUltra';
-  const anisotropy = isUltra ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+  const isLaptop = tier?.id === 'laptop';
+  const anisotropy = isUltra ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : isLaptop ? Math.min(6, renderer.capabilities.getMaxAnisotropy()) : 2;
   const texLoader = new THREE.TextureLoader();
 
   const [
@@ -230,6 +231,22 @@ export async function createScene({ scene, camera, renderer, tier, atmosphere })
     ] = await Promise.all([
       loadTexture(texLoader, './textures/ultra/stone_height.png', { anisotropy }),
       loadTexture(texLoader, './textures/ultra/slate_height.png', { anisotropy }),
+      loadTexture(texLoader, './data/ultra/hogwarts_terrain_normal.png', { anisotropy }),
+      loadTexture(texLoader, './data/ultra/hogwarts_terrain_cavity.png', { anisotropy }),
+      loadTexture(texLoader, './textures/ultra/pine_branch_albedo.png', { srgb: true, anisotropy }),
+      loadTexture(texLoader, './textures/ultra/pine_branch_normal.png', { anisotropy }),
+    ]);
+    ultraTerrNormal.wrapS = ultraTerrNormal.wrapT = THREE.ClampToEdgeWrapping;
+    ultraTerrCavity.wrapS = ultraTerrCavity.wrapT = THREE.ClampToEdgeWrapping;
+    pineBranchAlbedo.wrapS = pineBranchAlbedo.wrapT = THREE.ClampToEdgeWrapping;
+    pineBranchNormal.wrapS = pineBranchNormal.wrapT = THREE.ClampToEdgeWrapping;
+  } else if (isLaptop) {
+    [
+      ultraTerrNormal,
+      ultraTerrCavity,
+      pineBranchAlbedo,
+      pineBranchNormal,
+    ] = await Promise.all([
       loadTexture(texLoader, './data/ultra/hogwarts_terrain_normal.png', { anisotropy }),
       loadTexture(texLoader, './data/ultra/hogwarts_terrain_cavity.png', { anisotropy }),
       loadTexture(texLoader, './textures/ultra/pine_branch_albedo.png', { srgb: true, anisotropy }),
@@ -322,12 +339,12 @@ export async function createScene({ scene, camera, renderer, tier, atmosphere })
     sunLight.target.position.set(-10, 18, -10);
     sunLight.castShadow = tier.shadows;
     sunLight.shadow.mapSize.setScalar(tier.shadowMapSize);
-    sunLight.shadow.camera.left = -165;
-    sunLight.shadow.camera.right = 165;
-    sunLight.shadow.camera.top = 155;
-    sunLight.shadow.camera.bottom = -155;
+    sunLight.shadow.camera.left = -132;
+    sunLight.shadow.camera.right = 132;
+    sunLight.shadow.camera.top = 128;
+    sunLight.shadow.camera.bottom = -128;
     sunLight.shadow.camera.near = 40;
-    sunLight.shadow.camera.far = 420;
+    sunLight.shadow.camera.far = 390;
     sunLight.shadow.bias = -0.0004;
     sunLight.shadow.normalBias = 0.03;
     sunLight.shadow.camera.updateProjectionMatrix();

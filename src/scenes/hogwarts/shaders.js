@@ -301,11 +301,12 @@ export function createWaterMaterial(quality = 'ultra', atmoKey = 'sunny') {
 
         vec3 reflDir = reflect(-viewDir, normal);
         vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, clamp(reflDir.y * 1.65, 0.0, 1.0));
+        float cliffShade = mix(0.45, 1.0, smoothstep(0.25, 14.0, vDepth));
 
-        // Realistic shallow-to-deep absorption
+        // Realistic shallow-to-deep absorption tinted subtly by shoreline shade
         float depthFactor = smoothstep(0.1, 4.5, vDepth);
-        vec3 waterCol = mix(uShallowColor, uDeepColor, depthFactor);
-        vec3 col = mix(waterCol, skyRefl, fresnel);
+        vec3 waterCol = mix(uShallowColor * vec3(0.72, 0.80, 0.75), uDeepColor, depthFactor);
+        vec3 col = mix(waterCol, skyRefl * cliffShade, fresnel);
 
         // Sun / Moon specular glints
         vec3 halfVec = normalize(normalize(uSunDir) + viewDir);
@@ -322,8 +323,9 @@ export function createWaterMaterial(quality = 'ultra', atmoKey = 'sunny') {
             float castleBand = exp(-pow((vWorldPos.x + 4.0) / 48.0, 2.0)) *
                                smoothstep(16.0, 56.0, vWorldPos.z) *
                                (1.0 - smoothstep(56.0, 160.0, vWorldPos.z));
-            float shimmer = pow(max(0.0, sin(p.x * 0.75 + hC * 4.5 + uTime * 1.8)), 4.0);
-            col += vec3(1.0, 0.66, 0.28) * castleBand * (0.18 + 0.48 * shimmer) * uCastleGlowStrength;
+            float nGlint = vNoise(mat2(0.8, 0.6, -0.6, 0.8) * p * 1.8 + vec2(uTime * 0.42, -uTime * 0.28));
+            float shimmer = pow(clamp(nGlint * 0.7 + (hC + 0.45) * 0.5 - abs(normal.x) * 0.9, 0.0, 1.0), 3.0);
+            col += vec3(1.0, 0.66, 0.28) * castleBand * (0.14 + 0.68 * shimmer) * uCastleGlowStrength;
           }
         #endif
 

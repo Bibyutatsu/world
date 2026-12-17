@@ -22,15 +22,15 @@ export const TIER_PRESETS = {
   laptop: {
     id: 'laptop',
     label: 'Laptop Ultra',
-    maxDpr: 1.5,
+    maxDpr: 1.15,
     shadows: true,
-    shadowMapSize: 2048,
-    postProcessing: false, // Direct hardware MSAA + ACESFilmic gives crispest image at 60 FPS
+    shadowMapSize: 1536,
+    postProcessing: false, // Direct hardware MSAA + ACESFilmic gives crispest image cleanly on laptops
     waterQuality: 'ultra',
-    forestCount: 3600,
-    grassCount: 2600,
-    mistLayers: 12,
-    starCount: 1600,
+    forestCount: 2800,
+    grassCount: 4500,
+    mistLayers: 8,
+    starCount: 1200,
     antialias: true,
   },
   mobile: {

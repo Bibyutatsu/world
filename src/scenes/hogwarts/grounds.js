@@ -123,6 +123,8 @@ function buildCurvedGrassBladeGeo() {
 
 export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey, renderer = null }) {
   const isUltra = tier?.id === 'pcUltra';
+  const isLaptop = tier?.id === 'laptop';
+  const useUltraFoliage = isUltra || isLaptop;
   const atmoCfg = ATMOS_PRESETS[atmoKey] || ATMOS_PRESETS.sunny;
   const windUniforms = { uTime: { value: 0 } };
   const group = new THREE.Group();
@@ -199,7 +201,11 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey, re
     if (rand() > eastNorthBias) continue;
 
     const qKey = (z < 0 ? 'N' : 'S') + (x >= 0 ? 'E' : 'W');
-    if (quadBuckets[qKey].length >= maxPerQuad && !(isUltra && radius < 168)) continue;
+    const heroMax = isUltra ? 950 : isLaptop ? 310 : 0;
+    const heroRad = isUltra ? 162 : isLaptop ? 120 : 0;
+    const nearHagridHero = Math.hypot(x - 105, z - 49) < 38;
+    const wantHero = useUltraFoliage && (radius < heroRad || nearHagridHero) && hero3DTrees.length < heroMax;
+    if (quadBuckets[qKey].length >= maxPerQuad && !wantHero) continue;
 
     const s = 1.05 + rand() * 0.72; // 12m - 19.5m realistic Scots pines
     const treeItem = {
@@ -215,7 +221,7 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey, re
       shade: 0.72 + rand() * 0.45,
     };
 
-    if (isUltra && radius < 162 && hero3DTrees.length < 950) {
+    if (wantHero) {
       hero3DTrees.push(treeItem);
     } else if (quadBuckets[qKey].length < maxPerQuad) {
       quadBuckets[qKey].push(treeItem);
@@ -239,7 +245,7 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey, re
   let heroCanopyIM = null;
   let heroTrunkMax = 0;
 
-  if (isUltra && hero3DTrees.length > 0 && textures.pineBranchAlbedo) {
+  if (useUltraFoliage && hero3DTrees.length > 0 && textures.pineBranchAlbedo) {
     const { trunkGeo, canopyGeo } = build3DScotsPineGeometries();
     const trunkMat = new THREE.MeshStandardMaterial({
       map: textures.barkAlbedo,
@@ -305,9 +311,9 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey, re
     heroTrunkIM = new THREE.InstancedMesh(trunkGeo, trunkMat, hero3DTrees.length);
     heroCanopyIM = new THREE.InstancedMesh(canopyGeo, canopyMat, hero3DTrees.length);
     heroTrunkMax = hero3DTrees.length;
-    heroTrunkIM.castShadow = true;
+    heroTrunkIM.castShadow = isUltra;
     heroTrunkIM.receiveShadow = true;
-    heroCanopyIM.castShadow = true;
+    heroCanopyIM.castShadow = isUltra;
     heroCanopyIM.receiveShadow = true;
 
     for (let i = 0; i < hero3DTrees.length; i++) {
@@ -336,7 +342,7 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey, re
   for (const qKey of quadrants) {
     const items = quadBuckets[qKey];
     if (items.length === 0) continue;
-    const useImpostor = Boolean(isUltra && impostorMat && impostorGeo);
+    const useImpostor = Boolean(useUltraFoliage && impostorMat && impostorGeo);
     const mesh = new THREE.InstancedMesh(
       useImpostor ? impostorGeo : treeGeo,
       useImpostor ? impostorMat : treeMat,
@@ -380,12 +386,12 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey, re
   applyForestBudget(tier.forestCount);
 
   // =========================================================================
-  // 2. CLUSTERED 3D HIGHLAND GRASS & HEATHER TUFTS (Ground-Matched on PC Ultra)
+  // 2. CLUSTERED 3D HIGHLAND GRASS & HEATHER TUFTS (Ground-Matched on Ultra & Laptop)
   // =========================================================================
-  const maxGrass = isUltra ? 18000 : 2600;
+  const maxGrass = isUltra ? 18000 : isLaptop ? 4500 : 1200;
   let grassGeo;
   let grassMat;
-  if (isUltra) {
+  if (useUltraFoliage) {
     grassGeo = buildCurvedGrassBladeGeo();
     grassMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
@@ -455,7 +461,24 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey, re
   // Spatial clumps near courtyard edges, Hagrid's footpath borders, boathouse bank & forest glades
   const clusters = [];
   let clusterTries = 0;
-  const targetClusters = isUltra ? 360 : 90;
+  const targetClusters = isUltra ? 360 : isLaptop ? 140 : 60;
+  // Seed dedicated close-up clusters around Hagrid's Hut yard & path before wider Highlands scatter
+  for (let hIdx = 0; hIdx < (useUltraFoliage ? 18 : 6); hIdx++) {
+    const cx = 82 + rand() * 46;
+    const cz = 26 + rand() * 44;
+    const ch = sampleHeight(cx, cz);
+    if (ch < 1.3 || ch > 32) continue;
+    const dxH = (sampleHeight(cx + 1.5, cz) - sampleHeight(cx - 1.5, cz)) / 3.0;
+    const dzH = (sampleHeight(cx, cz + 1.5) - sampleHeight(cx, cz - 1.5)) / 3.0;
+    if (Math.hypot(dxH, dzH) > 0.65) continue;
+    clusters.push({
+      cx,
+      cz,
+      r: 3.2 + rand() * 4.4,
+      tintBias: rand(),
+      isHeather: rand() < 0.14,
+    });
+  }
   while (clusters.length < targetClusters && clusterTries < 4000) {
     clusterTries++;
     const zone = clusterTries % 4;
@@ -480,14 +503,14 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey, re
     clusters.push({
       cx,
       cz,
-      r: isUltra ? 2.8 + rand() * 5.2 : 3.0 + rand() * 4.5,
+      r: useUltraFoliage ? 2.8 + rand() * 5.2 : 3.0 + rand() * 4.5,
       tintBias: rand(),
       isHeather: rand() < 0.12,
     });
   }
 
   let grassTries = 0;
-  const maxGrassTries = isUltra ? 52000 : 8500;
+  const maxGrassTries = isUltra ? 52000 : isLaptop ? 16000 : 5000;
   while (placedGrass < maxGrass && grassTries < maxGrassTries && clusters.length > 0) {
     grassTries++;
     const cl = clusters[grassTries % clusters.length];
@@ -501,13 +524,13 @@ export function buildHogwartsGrounds({ textures, sampleHeight, tier, atmoKey, re
     if (x > -34 && x < 48 && z > -42 && z < 26) continue;
     if (Math.hypot(x + 142, z + 62) < 28) continue;
 
-    const gs = isUltra ? 0.75 + rand() * 0.52 : 0.78 + rand() * 0.48;
+    const gs = useUltraFoliage ? 0.75 + rand() * 0.52 : 0.78 + rand() * 0.48;
     dummy.position.set(x, h - 0.04, z);
     dummy.rotation.set((rand() - 0.5) * 0.14, rand() * Math.PI * 2, (rand() - 0.5) * 0.14);
     dummy.scale.set(gs * (0.9 + rand() * 0.3), gs * (0.82 + rand() * 0.46), gs * (0.9 + rand() * 0.3));
     dummy.updateMatrix();
     grassInst.setMatrixAt(placedGrass, dummy.matrix);
-    if (isUltra) {
+    if (useUltraFoliage) {
       color.copy(gCol1).lerp(gCol2, THREE.MathUtils.clamp(cl.tintBias * 0.7 + rand() * 0.3, 0, 1));
       if (cl.isHeather && rand() < 0.45) color.lerp(gColHeather, 0.72);
       const inForestSlope = (x > 58 || z < -72) && h > 4.5 && h < 52;

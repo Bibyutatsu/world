@@ -178,11 +178,13 @@ function createClockFaceTexture() {
 
 export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
   const isUltra = tier?.id === 'pcUltra';
+  const isLaptop = tier?.id === 'laptop';
+  const useEnhanced = isUltra || isLaptop;
   const group = new THREE.Group();
   const b = new GeometryBatcher();
   const box = (w, h, d, bevel = 0.08) => (isUltra ? createBeveledBox(w, h, d, bevel, 1) : new THREE.BoxGeometry(w, h, d));
   const gable = (w, h, l) => createGablePrismGeometry(w, h, l, isUltra);
-  const segs = isUltra ? 32 : 24;
+  const segs = isUltra ? 32 : isLaptop ? 28 : 20;
 
   const stoneMat = new THREE.MeshStandardMaterial({
     map: textures.stoneAlbedo,
@@ -212,7 +214,7 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
     applyStoneWeatheringShader(slateMat, { baseMossY: 22.0, mossAmount: 0.22 });
   }
 
-  const windowMat = isUltra
+  const windowMat = useEnhanced
     ? createGothicWindowMaterial({ emissiveIntensity: 0.45 })
     : new THREE.MeshStandardMaterial({
         map: textures.windowAlbedo,
@@ -281,7 +283,7 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
   function addLancetWindow(x, y, z, rotY, width = 1.4, height = 3.6) {
     const dx = Math.sin(rotY);
     const dz = Math.cos(rotY);
-    if (isUltra) {
+    if (useEnhanced) {
       b.add('window', new THREE.PlaneGeometry(width, height), x + dx * 0.04, y, z + dz * 0.04, 0, rotY, 0, -1);
     } else {
       b.add('window', new THREE.BoxGeometry(width, height, 0.12), x, y, z, 0, rotY, 0, -1);
@@ -293,7 +295,7 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
     if (width >= 1.3) {
       b.add('stone', box(0.14, height, 0.22, 0.025), x + dx * 0.07, y, z + dz * 0.07, 0, rotY, 0, 3.0);
     }
-    if (isUltra && width > 2.4) {
+    if (useEnhanced && width > 2.4) {
       const mx = Math.cos(rotY) * (width * 0.25);
       const mz = -Math.sin(rotY) * (width * 0.25);
       b.add('stone', box(0.11, height, 0.2, 0.02), x - mx + dx * 0.07, y, z - mz + dz * 0.07, 0, rotY, 0, 3.0);
@@ -301,7 +303,7 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
       b.add('stone', box(width, 0.14, 0.2, 0.02), x + dx * 0.07, y + height * 0.12, z + dz * 0.07, 0, rotY, 0, 3.0);
     }
     b.add('stone', box(width + 0.6, 0.28, 0.44, 0.04), x + dx * 0.1, y - height * 0.5 - 0.12, z + dz * 0.1, 0, rotY, 0, 3.0);
-    if (isUltra) {
+    if (useEnhanced) {
       b.add('stone', gable(width + 0.68, Math.min(1.15, width * 0.5), 0.42), x + dx * 0.09, y + height * 0.5 + 0.04, z + dz * 0.09, 0, rotY, 0, 3.0);
     } else {
       b.add('stone', new THREE.ConeGeometry((width + 0.55) * 0.65, 0.85, 4), x + dx * 0.08, y + height * 0.5 + 0.4, z + dz * 0.08, 0, rotY + Math.PI / 4, 0, 3.0);
@@ -437,7 +439,7 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         b.add('stone', box(1.15, totalH + 1.2, 1.15, 0.08), x + sx * hw, baseElev + height * 0.5 - embed * 0.5 + 0.6, z + sz * hd, 0, 0, 0, 4.0);
-        b.add('stone', new THREE.ConeGeometry(0.75, 2.8, isUltra ? 8 : 4), x + sx * hw, baseElev + height + 2.4, z + sz * hd, 0, Math.PI / 4, 0, 3.0);
+        b.add('stone', new THREE.ConeGeometry(0.75, 2.8, useEnhanced ? 8 : 4), x + sx * hw, baseElev + height + 2.4, z + sz * hd, 0, Math.PI / 4, 0, 3.0);
       }
     }
 
@@ -522,7 +524,7 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
     for (const sx of [-1, 1]) {
       const bx = ghX + sx * (ghW * 0.5 + 0.75);
       b.add('stone', box(1.6, ghH + 14, 1.4, 0.09), bx, baseY + ghH * 0.5 - 6.5, bz, 0, 0, 0, 4.2);
-      b.add('stone', new THREE.ConeGeometry(0.92, 3.6, isUltra ? 8 : 4), bx, baseY + ghH + 2.2, bz, 0, Math.PI / 4, 0, 3.0);
+      b.add('stone', new THREE.ConeGeometry(0.92, 3.6, useEnhanced ? 8 : 4), bx, baseY + ghH + 2.2, bz, 0, Math.PI / 4, 0, 3.0);
     }
     if (i < 3) {
       const wz = bz + 2.2;
@@ -669,7 +671,7 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
     windowsPerRing: 8,
     dormers: [0.3, 0.56],
   });
-  b.add('stone', new THREE.CylinderGeometry(7.9, 6.1, 1.8, isUltra ? 32 : 20), astroX, baseY + 47.5, astroZ, 0, 0, 0, {
+  b.add('stone', new THREE.CylinderGeometry(7.9, 6.1, 1.8, useEnhanced ? 28 : 20), astroX, baseY + 47.5, astroZ, 0, 0, 0, {
     cylindrical: true,
     radius: 7.0,
     tileMeters: 3.5,
@@ -809,7 +811,7 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
     update(dt, elapsed) {
       ring1.rotation.z += dt * 0.25;
       ring2.rotation.x += dt * 0.18;
-      if (isUltra && windowMat.uniforms) {
+      if (useEnhanced && windowMat.uniforms) {
         windowMat.uniforms.uTime.value = elapsed;
       }
 
@@ -843,7 +845,7 @@ export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
       }
     },
     setAtmosphere(cfg) {
-      if (isUltra && windowMat.uniforms) {
+      if (useEnhanced && windowMat.uniforms) {
         windowMat.uniforms.uEmissiveIntensity.value = Math.max(0.45, cfg.windowEmissive);
         windowMat.uniforms.uSkyTint.value.copy(cfg.hemiSky);
       } else {
