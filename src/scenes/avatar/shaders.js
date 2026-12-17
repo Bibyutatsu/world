@@ -6,8 +6,11 @@ export const AVATAR_ATMOS_PRESETS = {
     key: 'sunny',
     label: 'Jungle Sun',
     envKey: 'sunny',
-    zenith: new THREE.Color('#1d6ca8'),
-    horizon: new THREE.Color('#9cdce0'),
+    zenith: new THREE.Color('#14629c'),
+    horizon: new THREE.Color('#88d8d6'),
+    skyCloud: new THREE.Color('#eaf8f8'),
+    skyCloudAlpha: 0.42,
+    skySunGlow: new THREE.Color('#fff0c8'),
     sunDir: new THREE.Vector3(-0.54, 0.62, 0.56).normalize(),
     sunColor: new THREE.Color('#fff1d0'),
     sunIntensity: 3.3,
@@ -16,13 +19,12 @@ export const AVATAR_ATMOS_PRESETS = {
     hemiIntensity: 1.32,
     fogColor: new THREE.Color('#88c4cb'),
     fogDensity: 0.00086,
-    envIntensity: 0.96,
-    bgIntensity: 0.98,
+    envIntensity: 0.88,
     waterDeep: new THREE.Color('#043644'),
     waterShallow: new THREE.Color('#149992'),
     bioGlow: 0.14,
     willowGlow: 0.72,
-    polyphemusAlpha: 0.46,
+    polyphemusAlpha: 0.52,
     starAlpha: 0.0,
     eclipseMode: 0.0,
     mistColor: new THREE.Color('#d7f1ef'),
@@ -32,24 +34,26 @@ export const AVATAR_ATMOS_PRESETS = {
     key: 'dusk',
     label: 'Polyphemus Eclipse',
     envKey: 'dusk',
-    zenith: new THREE.Color('#1b1236'),
-    horizon: new THREE.Color('#c8588c'),
+    zenith: new THREE.Color('#120826'),
+    horizon: new THREE.Color('#9e3e72'),
+    skyCloud: new THREE.Color('#e084a4'),
+    skyCloudAlpha: 0.48,
+    skySunGlow: new THREE.Color('#ff9668'),
     sunDir: new THREE.Vector3(-0.36, 0.26, -0.89).normalize(),
     sunColor: new THREE.Color('#ff96ba'),
-    sunIntensity: 2.35,
-    hemiSky: new THREE.Color('#8d5ca8'),
-    hemiGround: new THREE.Color('#172630'),
-    hemiIntensity: 1.15,
-    fogColor: new THREE.Color('#3c2248'),
-    fogDensity: 0.00124,
-    envIntensity: 0.74,
-    bgIntensity: 0.84,
+    sunIntensity: 2.25,
+    hemiSky: new THREE.Color('#8a58a6'),
+    hemiGround: new THREE.Color('#15222c'),
+    hemiIntensity: 1.05,
+    fogColor: new THREE.Color('#2c1738'),
+    fogDensity: 0.00122,
+    envIntensity: 0.64,
     waterDeep: new THREE.Color('#071d36'),
     waterShallow: new THREE.Color('#166878'),
-    bioGlow: 0.62,
-    willowGlow: 1.65,
+    bioGlow: 0.68,
+    willowGlow: 1.75,
     polyphemusAlpha: 0.96,
-    starAlpha: 0.44,
+    starAlpha: 0.48,
     eclipseMode: 1.0,
     mistColor: new THREE.Color('#a470ae'),
     mistOpacity: 0.16,
@@ -58,49 +62,53 @@ export const AVATAR_ATMOS_PRESETS = {
     key: 'night',
     label: 'Bioluminescent Night',
     envKey: 'night',
-    zenith: new THREE.Color('#040b1f'),
-    horizon: new THREE.Color('#0d2b4c'),
+    zenith: new THREE.Color('#02040d'),
+    horizon: new THREE.Color('#081a34'),
+    skyCloud: new THREE.Color('#163866'),
+    skyCloudAlpha: 0.24,
+    skySunGlow: new THREE.Color('#4874b8'),
     sunDir: new THREE.Vector3(0.42, 0.50, -0.76).normalize(),
-    sunColor: new THREE.Color('#7cb5ff'),
-    sunIntensity: 1.48,
-    hemiSky: new THREE.Color('#28467a'),
-    hemiGround: new THREE.Color('#081924'),
-    hemiIntensity: 0.94,
-    fogColor: new THREE.Color('#061326'),
-    fogDensity: 0.00138,
-    envIntensity: 0.48,
-    bgIntensity: 0.76,
-    waterDeep: new THREE.Color('#030e22'),
-    waterShallow: new THREE.Color('#0b4b64'),
-    bioGlow: 1.28,
-    willowGlow: 2.75,
-    polyphemusAlpha: 0.92,
+    sunColor: new THREE.Color('#6aa2f0'),
+    sunIntensity: 0.92,
+    hemiSky: new THREE.Color('#1c335c'),
+    hemiGround: new THREE.Color('#05101a'),
+    hemiIntensity: 0.62,
+    fogColor: new THREE.Color('#040b19'),
+    fogDensity: 0.00136,
+    envIntensity: 0.30,
+    waterDeep: new THREE.Color('#020a18'),
+    waterShallow: new THREE.Color('#083d54'),
+    bioGlow: 1.42,
+    willowGlow: 3.10,
+    polyphemusAlpha: 0.94,
     starAlpha: 1.0,
     eclipseMode: 0.35,
-    mistColor: new THREE.Color('#2f729c'),
+    mistColor: new THREE.Color('#2b6a94'),
     mistOpacity: 0.13,
   },
   mist: {
     key: 'mist',
     label: 'Canopy Mist',
     envKey: 'mist',
-    zenith: new THREE.Color('#325060'),
-    horizon: new THREE.Color('#8cb5ba'),
+    zenith: new THREE.Color('#365664'),
+    horizon: new THREE.Color('#80a6ac'),
+    skyCloud: new THREE.Color('#cfe4e8'),
+    skyCloudAlpha: 0.68,
+    skySunGlow: new THREE.Color('#dcf2ee'),
     sunDir: new THREE.Vector3(-0.42, 0.52, -0.74).normalize(),
     sunColor: new THREE.Color('#d4f2ed'),
-    sunIntensity: 2.15,
-    hemiSky: new THREE.Color('#8cb7c0'),
-    hemiGround: new THREE.Color('#1f3734'),
-    hemiIntensity: 1.25,
-    fogColor: new THREE.Color('#6b8f96'),
-    fogDensity: 0.00232,
-    envIntensity: 0.82,
-    bgIntensity: 0.90,
+    sunIntensity: 2.05,
+    hemiSky: new THREE.Color('#8ab5be'),
+    hemiGround: new THREE.Color('#1d3532'),
+    hemiIntensity: 1.18,
+    fogColor: new THREE.Color('#698d94'),
+    fogDensity: 0.00228,
+    envIntensity: 0.72,
     waterDeep: new THREE.Color('#082834'),
     waterShallow: new THREE.Color('#1b6e72'),
-    bioGlow: 0.44,
-    willowGlow: 1.38,
-    polyphemusAlpha: 0.30,
+    bioGlow: 0.48,
+    willowGlow: 1.45,
+    polyphemusAlpha: 0.32,
     starAlpha: 0.0,
     eclipseMode: 0.0,
     mistColor: new THREE.Color('#bfe3e7'),
@@ -126,12 +134,11 @@ export function createAvatarEnvLoader(renderer) {
       pmrem.compileEquirectangularShader();
       const pmremRT = pmrem.fromEquirectangular(hdrTex);
       pmrem.dispose();
+      hdrTex.dispose();
 
       const bundle = {
-        background: hdrTex,
         environment: pmremRT.texture,
         dispose() {
-          hdrTex.dispose();
           pmremRT.dispose();
         },
       };
@@ -242,9 +249,9 @@ export function applyPandoraTerrainShader(material, { mossAlbedo, treeCenter }) 
              float ang = atan(p.y - uTreeCenter.y, p.x - uTreeCenter.x);
              float radialRoots = pow(0.5 + 0.5 * sin(ang * 11.0 + n2 * 2.5 + dTree * 0.25), 5.0);
              float islFade = (1.0 - smoothstep(9.0, 20.5, dTree)) * smoothstep(0.2, 2.5, vPanPos.y);
-             float waveRing = 0.65 + 0.35 * sin(dTree * 0.75 - uTime * 2.2);
+             float wavePulse = 0.68 + 0.32 * sin(n1 * 6.28 + n2 * 4.5 - uTime * 1.5);
              bioCol += mix(vec3(0.95, 0.38, 0.92), vec3(0.22, 0.94, 1.0), radialRoots) *
-                       (radialRoots * 1.45 + 0.32) * islFade * waveRing;
+                       (radialRoots * 1.45 + 0.28) * islFade * wavePulse;
            }
 
            totalEmissiveRadiance += bioCol * floorMask * uBioGlow * pulse;
@@ -395,11 +402,15 @@ export function applyBioluminescentFoliageShader(material, { isFern = false } = 
         `#include <emissivemap_fragment>
          if (uBioGlow > 0.02) {
            // Highlight bright cyan/blue/magenta flower & vein pixels on RGBA cards
-           float cyanMask = smoothstep(0.32, 0.75, diffuseColor.b - diffuseColor.r * 0.45);
-           float magMask = smoothstep(0.28, 0.70, diffuseColor.r * 0.85 + diffuseColor.b * 0.55 - diffuseColor.g * 0.85);
+           float cyanMask = ${
+             isFern
+               ? 'smoothstep(0.52, 0.92, diffuseColor.b)'
+               : 'smoothstep(0.72, 0.94, diffuseColor.b) * smoothstep(0.68, 0.92, diffuseColor.g)'
+           };
+           float magMask = smoothstep(0.42, 0.80, diffuseColor.r * 0.9 + diffuseColor.b * 0.45 - diffuseColor.g * 0.85);
            float pulse = 0.76 + 0.24 * sin(uTime * 1.7 + vBioWorldPos.x * 0.22 + vBioWorldPos.z * 0.19);
-           vec3 bioColor = vec3(0.08, 0.96, 0.95) * cyanMask * ${isFern ? '1.25' : '0.95'} +
-                           vec3(1.0, 0.28, 0.90) * magMask * 1.35;
+           vec3 bioColor = vec3(0.08, 0.96, 0.95) * cyanMask * ${isFern ? '1.35' : '1.15'} +
+                           vec3(1.0, 0.28, 0.90) * magMask * 1.45;
            totalEmissiveRadiance += bioColor * uBioGlow * pulse;
          }`,
       );
@@ -477,6 +488,20 @@ export function createPandoraWaterMaterial(quality = 'ultra', atmoCfg, poolCente
       varying float vDist;
       varying float vDepth;
 
+      float wHash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float wNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(wHash(i), wHash(i + vec2(1.0, 0.0)), u.x),
+          mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
       float waveHeight(vec2 p, float t) {
         float h = 0.0;
         h += sin(p.x * 0.44 + p.y * 0.28 + t * 1.55) * 0.26;
@@ -519,26 +544,33 @@ export function createPandoraWaterMaterial(quality = 'ultra', atmoCfg, poolCente
         col = mix(col, vec3(0.84, 0.96, 0.96), shoreBand * foamWave * 0.62);
 
         if (uBioGlow > 0.02) {
-          float coral = smoothstep(0.35, 0.85, sin(p.x * 0.35 + hC * 2.5) * cos(p.y * 0.35 - uTime * 0.55) * 0.5 + 0.5);
-          col += vec3(0.08, 0.92, 0.90) * shoreBand * coral * uBioGlow * 0.45;
+          float nA = wNoise(p * 0.14 + vec2(uTime * 0.08, -uTime * 0.06));
+          float nB = wNoise(p * 0.28 - vec2(uTime * 0.11, uTime * 0.09) + nA * 1.9);
+          float caustic = pow(1.0 - abs(nB * 2.0 - 1.0), 3.4);
+          float coral = smoothstep(0.35, 0.85, nA);
+          col += vec3(0.08, 0.92, 0.90) * shoreBand * (coral * 0.32 + caustic * 0.48) * uBioGlow;
 
-          // Sacred Tree of Souls magenta-cyan reflection shimmer on the surrounding lagoon
+          // Organic flowing mycelial cyan/magenta water caustics around Tree of Souls island
           float dTree = length(p - uTreePos);
-          float treeRing = exp(-pow(max(0.0, dTree - 20.0) / 18.0, 2.0));
-          float shimmer = pow(max(0.0, sin(p.x * 0.6 + hC * 4.0 + uTime * 1.6)), 3.0);
-          col += mix(vec3(0.95, 0.32, 0.88), vec3(0.18, 0.95, 1.0), 0.5 + 0.5 * sin(dTree * 0.25)) *
-                 treeRing * (0.22 + 0.45 * shimmer) * uBioGlow * 0.55;
+          float islandHalo = exp(-pow(max(0.0, dTree - 16.0) / 26.0, 2.0));
+          float swirlMix = smoothstep(0.25, 0.78, wNoise(p * 0.09 + vec2(uTime * 0.05, 0.0)));
+          vec3 bioTint = mix(vec3(0.95, 0.32, 0.88), vec3(0.18, 0.95, 1.0), swirlMix);
+          col += bioTint * islandHalo * (0.14 + 0.65 * caustic) * uBioGlow * 0.62;
         }
 
-        // Waterfall plunge pool aeration rings
+        // Chaotic turbulent waterfall plunge pool aeration foam (no concentric rings)
         for (int i = 0; i < 5; i++) {
-          float dp = length(p - uPools[i].xy);
+          vec2 delta = p - uPools[i].xy;
+          float dp = length(delta);
           float rad = uPools[i].z;
-          if (dp < rad * 1.6) {
-            float ring = smoothstep(0.0, 1.0, 1.0 - dp / (rad * 1.5));
-            float ripple = 0.5 + 0.5 * sin(dp * 2.2 - uTime * 5.8 + hC * 2.5);
-            vec3 foamCol = mix(vec3(0.82, 0.96, 1.0), vec3(0.24, 0.96, 0.98), clamp(uBioGlow * 0.6, 0.0, 0.7));
-            col = mix(col, foamCol, ring * (0.35 + 0.55 * ripple));
+          if (dp < rad * 1.65) {
+            float falloff = smoothstep(0.0, 1.0, 1.0 - dp / (rad * 1.6));
+            vec2 outDir = delta / max(0.001, dp);
+            float fNoise = wNoise(p * 0.42 - outDir * (uTime * 1.45)) * 0.65 +
+                           wNoise(p * 0.88 + vec2(hC * 2.0, -uTime * 0.9)) * 0.35;
+            float froth = smoothstep(0.32, 0.82, fNoise + falloff * 0.38);
+            vec3 foamCol = mix(vec3(0.84, 0.97, 1.0), vec3(0.24, 0.96, 0.98), clamp(uBioGlow * 0.55, 0.0, 0.7));
+            col = mix(col, foamCol, falloff * froth * 0.85);
           }
         }
 
@@ -692,6 +724,130 @@ export function createMistMaterial(atmoCfg) {
 }
 
 /**
+ * Procedural Pandora Sky Dome (BackSide sphere) replacing earthly Poly Haven
+ * horizon backgrounds while HDRIs stay on scene.environment for PBR reflections.
+ */
+export function createPandoraSkyDome(atmoCfg) {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uZenith: { value: atmoCfg.zenith.clone() },
+      uHorizon: { value: atmoCfg.horizon.clone() },
+      uFogColor: { value: atmoCfg.fogColor.clone() },
+      uCloudColor: { value: atmoCfg.skyCloud.clone() },
+      uCloudAlpha: { value: atmoCfg.skyCloudAlpha },
+      uSunGlow: { value: atmoCfg.skySunGlow.clone() },
+      uSunDir: { value: atmoCfg.sunDir.clone() },
+      uEclipse: { value: atmoCfg.eclipseMode },
+      uStarAlpha: { value: atmoCfg.starAlpha },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uZenith;
+      uniform vec3 uHorizon;
+      uniform vec3 uFogColor;
+      uniform vec3 uCloudColor;
+      uniform float uCloudAlpha;
+      uniform vec3 uSunGlow;
+      uniform vec3 uSunDir;
+      uniform float uEclipse;
+      uniform float uStarAlpha;
+      varying vec3 vWorldPos;
+
+      float sHash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float sNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(sHash(i), sHash(i + vec2(1.0, 0.0)), u.x),
+          mix(sHash(i + vec2(0.0, 1.0)), sHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      float sFbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += sNoise(p) * a;
+          p = p * 2.04 + vec2(17.1, 31.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 d = normalize(vWorldPos - cameraPosition);
+        float h = clamp(d.y, 0.0, 1.0);
+
+        // Smooth zenith-to-horizon sky dome gradient
+        vec3 skyCol = mix(uHorizon, uZenith, pow(h, 0.52));
+
+        // Blend seamlessly into valley fog color near and below the horizon
+        float horizonMist = 1.0 - smoothstep(-0.02, 0.16, d.y);
+        skyCol = mix(skyCol, uFogColor, horizonMist * 0.88);
+
+        // Solar / Eclipsed atmospheric scatter glow around sun direction
+        float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
+        float halo = pow(sunCos, 6.0) * 0.42 + pow(sunCos, 42.0) * 0.65;
+        float sunDisc = smoothstep(0.997, 0.9994, sunCos) * (1.0 - uEclipse * 0.75) * (1.0 - uStarAlpha * 0.8);
+        skyCol += uSunGlow * (halo * (1.0 - uStarAlpha * 0.45) + sunDisc * 1.4);
+
+        // Drifting layered Pandoran cloud wisps across upper sky
+        if (d.y > 0.02) {
+          vec2 cUv = d.xz / (d.y + 0.18) * 1.35 + vec2(uTime * 0.008, -uTime * 0.004);
+          float c1 = sFbm(cUv);
+          float c2 = sFbm(cUv * 2.2 - vec2(uTime * 0.012, 0.0));
+          float cloudMask = smoothstep(0.46, 0.82, c1 * 0.7 + c2 * 0.3) * smoothstep(0.02, 0.22, d.y);
+          vec3 cLit = mix(uCloudColor, uSunGlow, pow(sunCos, 4.0) * 0.48);
+          skyCol = mix(skyCol, cLit, cloudMask * uCloudAlpha);
+        }
+
+        gl_FragColor = vec4(skyCol, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(960, 48, 32), mat);
+  mesh.renderOrder = -10;
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
+
+  return {
+    mesh,
+    setAtmosphere(cfg) {
+      mat.uniforms.uZenith.value.copy(cfg.zenith);
+      mat.uniforms.uHorizon.value.copy(cfg.horizon);
+      mat.uniforms.uFogColor.value.copy(cfg.fogColor);
+      mat.uniforms.uCloudColor.value.copy(cfg.skyCloud);
+      mat.uniforms.uCloudAlpha.value = cfg.skyCloudAlpha;
+      mat.uniforms.uSunGlow.value.copy(cfg.skySunGlow);
+      mat.uniforms.uSunDir.value.copy(cfg.sunDir);
+      mat.uniforms.uEclipse.value = cfg.eclipseMode;
+      mat.uniforms.uStarAlpha.value = cfg.starAlpha;
+    },
+    update(elapsed) {
+      mat.uniforms.uTime.value = elapsed;
+    },
+  };
+}
+
+/**
  * Giant banded gas giant Polyphemus, twin companion moons, and Pandora starfield.
  */
 export function createPolyphemusSystem(atmoCfg, starCount = 1400) {
@@ -788,6 +944,7 @@ export function createPolyphemusSystem(atmoCfg, starCount = 1400) {
   const polyMesh = new THREE.Mesh(new THREE.SphereGeometry(142, 48, 36), polyMat);
   polyMesh.position.set(-220, 275, -510);
   polyMesh.rotation.z = 0.22;
+  polyMesh.renderOrder = -5;
   polyMesh.matrixAutoUpdate = false;
   polyMesh.updateMatrix();
   group.add(polyMesh);
@@ -837,6 +994,7 @@ export function createPolyphemusSystem(atmoCfg, starCount = 1400) {
     });
     const mMesh = new THREE.Mesh(new THREE.SphereGeometry(mc.r, 24, 18), mMat);
     mMesh.position.copy(mc.pos);
+    mMesh.renderOrder = -5;
     mMesh.matrixAutoUpdate = false;
     mMesh.updateMatrix();
     group.add(mMesh);
@@ -901,6 +1059,7 @@ export function createPolyphemusSystem(atmoCfg, starCount = 1400) {
   });
   const stars = new THREE.Points(starGeo, starMat);
   stars.geometry.setDrawRange(0, starCount);
+  stars.renderOrder = -6;
   group.add(stars);
 
   return {
