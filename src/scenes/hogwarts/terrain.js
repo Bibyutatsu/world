@@ -6,7 +6,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
  * detail blending via onBeforeCompile, and scatters sculpted cliff_outcrop.glb
  * boulders around the castle cliffs and rocky shorelines.
  */
-export async function loadHogwartsTerrain(textures) {
+export async function loadHogwartsTerrain(textures, tier) {
+  const isUltra = tier?.id === 'pcUltra';
   const [metaRes, binRes] = await Promise.all([
     fetch('./data/terrain.json'),
     fetch('./data/terrain_heights.bin'),
@@ -108,8 +109,8 @@ export async function loadHogwartsTerrain(textures) {
 
   const terrainMat = new THREE.MeshStandardMaterial({
     map: textures.terrainAlbedo,
-    normalMap: textures.terrainNormal,
-    normalScale: new THREE.Vector2(1.2, 1.2),
+    normalMap: isUltra && textures.ultraTerrNormal ? textures.ultraTerrNormal : textures.terrainNormal,
+    normalScale: new THREE.Vector2(isUltra ? 1.85 : 1.2, isUltra ? 1.85 : 1.2),
     roughnessMap: textures.terrainRoughness,
     vertexColors: true,
     roughness: 0.92,
@@ -119,18 +120,21 @@ export async function loadHogwartsTerrain(textures) {
   // Triplanar steep-cliff rock texture injection directly into terrain surface
   terrainMat.onBeforeCompile = (shader) => {
     shader.uniforms.uCliffMap = { value: textures.cliffAlbedo };
+    shader.uniforms.uCavityMap = { value: isUltra ? textures.ultraTerrCavity : null };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
          varying vec3 vTerrPos;
-         varying vec3 vTerrNorm;`,
+         varying vec3 vTerrNorm;
+         varying vec2 vMacroUv;`,
       )
       .replace(
         '#include <worldpos_vertex>',
         `#include <worldpos_vertex>
          vTerrPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-         vTerrNorm = normalize(mat3(modelMatrix) * objectNormal);`,
+         vTerrNorm = normalize(mat3(modelMatrix) * objectNormal);
+         vMacroUv = uv;`,
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -138,8 +142,10 @@ export async function loadHogwartsTerrain(textures) {
         '#include <common>',
         `#include <common>
          uniform sampler2D uCliffMap;
+         ${isUltra ? 'uniform sampler2D uCavityMap;' : ''}
          varying vec3 vTerrPos;
-         varying vec3 vTerrNorm;`,
+         varying vec3 vTerrNorm;
+         varying vec2 vMacroUv;`,
       )
       .replace(
         '#include <map_fragment>',
@@ -158,12 +164,13 @@ export async function loadHogwartsTerrain(textures) {
          // Micro-detail contrast so grass & rocks never look blurry close up
          float detail = 0.85 + 0.3 * sin(vTerrPos.x * 0.45) * cos(vTerrPos.z * 0.45);
          diffuseColor.rgb = mix(diffuseColor.rgb * detail, cliffSample * 1.15, steep * 0.88);
+         ${isUltra ? 'float cav = texture2D(uCavityMap, vMacroUv).r; diffuseColor.rgb *= mix(0.68, 1.06, cav);' : ''}
          // Wet darkening right along shoreline
          float wet = 1.0 - smoothstep(0.0, 1.4, vTerrPos.y);
          diffuseColor.rgb *= mix(1.0, 0.55, wet);`,
       );
   };
-  terrainMat.customProgramCacheKey = () => 'hogwarts_terrain_triplanar_v1';
+  terrainMat.customProgramCacheKey = () => `hogwarts_terrain_triplanar_${isUltra ? 'ultra' : 'std'}`;
 
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
@@ -173,37 +180,83 @@ export async function loadHogwartsTerrain(textures) {
   terrainMesh.updateMatrix();
   group.add(terrainMesh);
 
-  // Load sculpted basalt cliff_outcrop.glb and place along steep promontory cliffs
+  // Load cliff GLB(s) and place along steep promontory cliffs
   const gltfLoader = new GLTFLoader();
-  const cliffGltf = await gltfLoader.loadAsync('./models/cliff_outcrop.glb');
-  let rockGeo = null;
-  cliffGltf.scene.traverse((c) => {
-    if (c.isMesh && !rockGeo) rockGeo = c.geometry;
-  });
+  const cliffUrls = isUltra
+    ? ['./models/ultra/cliff_granite_0.glb', './models/ultra/cliff_granite_1.glb', './models/ultra/cliff_granite_2.glb']
+    : ['./models/cliff_outcrop.glb'];
+  const cliffGltfs = await Promise.all(cliffUrls.map((u) => gltfLoader.loadAsync(u)));
+  const rockGeos = cliffGltfs
+    .map((g) => {
+      let found = null;
+      g.scene.traverse((c) => {
+        if (c.isMesh && !found) found = c.geometry;
+      });
+      if (found && !found.attributes.normal) found.computeVertexNormals();
+      return found;
+    })
+    .filter(Boolean);
 
-  if (rockGeo) {
-    if (!rockGeo.attributes.normal) rockGeo.computeVertexNormals();
+  if (rockGeos.length > 0) {
     const cliffRockMat = new THREE.MeshStandardMaterial({
       map: textures.cliffAlbedo,
       normalMap: textures.cliffNormal,
-      normalScale: new THREE.Vector2(1.3, 1.3),
+      normalScale: new THREE.Vector2(isUltra ? 1.8 : 1.3, isUltra ? 1.8 : 1.3),
       roughnessMap: textures.cliffRoughness,
       roughness: 0.88,
       metalness: 0.04,
     });
 
-    const rockCount = 135;
-    const cliffRocks = new THREE.InstancedMesh(rockGeo, cliffRockMat, rockCount);
-    cliffRocks.castShadow = true;
-    cliffRocks.receiveShadow = true;
+    if (isUltra) {
+      cliffRockMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uCliffAlbedo = { value: textures.cliffAlbedo };
+        shader.uniforms.uMossColor = { value: new THREE.Color('#3b4a26') };
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             varying vec3 vRockWPos;
+             varying vec3 vRockWNorm;`,
+          )
+          .replace(
+            '#include <worldpos_vertex>',
+            `#include <worldpos_vertex>
+             vec4 rwp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+             vRockWPos = rwp.xyz;
+             vRockWNorm = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);`,
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             uniform sampler2D uCliffAlbedo;
+             uniform vec3 uMossColor;
+             varying vec3 vRockWPos;
+             varying vec3 vRockWNorm;`,
+          )
+          .replace(
+            '#include <map_fragment>',
+            `#include <map_fragment>
+             vec3 rbw = pow(abs(normalize(vRockWNorm)), vec3(4.0));
+             rbw /= (rbw.x + rbw.y + rbw.z + 1e-5);
+             vec3 triCol = texture2D(uCliffAlbedo, vRockWPos.zy * 0.14).rgb * rbw.x +
+                           texture2D(uCliffAlbedo, vRockWPos.xz * 0.14).rgb * rbw.y +
+                           texture2D(uCliffAlbedo, vRockWPos.xy * 0.14).rgb * rbw.z;
+             float moss = smoothstep(0.64, 0.9, vRockWNorm.y) * smoothstep(2.0, 9.0, vRockWPos.y);
+             diffuseColor.rgb = mix(triCol * 0.88, uMossColor, moss * 0.52);`,
+          );
+      };
+      cliffRockMat.customProgramCacheKey = () => 'hogwarts_cliff_triplanar_ultra';
+    }
 
+    const rockCount = 135;
     let seed = 9001;
     const rand = () => {
       seed = (seed * 16807) % 2147483647;
       return (seed - 1) / 2147483646;
     };
 
-    const dummy = new THREE.Object3D();
+    const buckets = rockGeos.map(() => []);
     let placedRocks = 0;
     let tries = 0;
     while (placedRocks < rockCount && tries < 2500) {
@@ -225,18 +278,40 @@ export async function loadHogwartsTerrain(textures) {
       const sx = 2.0 + rand() * 3.6;
       const sy = 1.6 + rand() * 3.2;
       const sz = 2.0 + rand() * 3.6;
-      dummy.position.set(x, y - sy * 0.35, z);
-      dummy.rotation.set((rand() - 0.5) * 0.4, rand() * Math.PI * 2, (rand() - 0.5) * 0.4);
-      dummy.scale.set(sx, sy, sz);
-      dummy.updateMatrix();
-      cliffRocks.setMatrixAt(placedRocks, dummy.matrix);
+      buckets[placedRocks % rockGeos.length].push({
+        x,
+        y: y - sy * (isUltra ? 0.46 : 0.35),
+        z,
+        rx: (rand() - 0.5) * (isUltra ? 0.28 : 0.4),
+        ry: rand() * Math.PI * 2,
+        rz: (rand() - 0.5) * (isUltra ? 0.28 : 0.4),
+        sx,
+        sy,
+        sz,
+      });
       placedRocks++;
     }
-    cliffRocks.count = placedRocks;
-    cliffRocks.instanceMatrix.needsUpdate = true;
-    cliffRocks.matrixAutoUpdate = false;
-    cliffRocks.updateMatrix();
-    group.add(cliffRocks);
+
+    const dummy = new THREE.Object3D();
+    for (let gIdx = 0; gIdx < rockGeos.length; gIdx++) {
+      const list = buckets[gIdx];
+      if (list.length === 0) continue;
+      const cliffRocks = new THREE.InstancedMesh(rockGeos[gIdx], cliffRockMat, list.length);
+      cliffRocks.castShadow = true;
+      cliffRocks.receiveShadow = true;
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i];
+        dummy.position.set(it.x, it.y, it.z);
+        dummy.rotation.set(it.rx, it.ry, it.rz);
+        dummy.scale.set(it.sx, it.sy, it.sz);
+        dummy.updateMatrix();
+        cliffRocks.setMatrixAt(i, dummy.matrix);
+      }
+      cliffRocks.instanceMatrix.needsUpdate = true;
+      cliffRocks.matrixAutoUpdate = false;
+      cliffRocks.updateMatrix();
+      group.add(cliffRocks);
+    }
   }
   group.updateMatrix();
 

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applyStoneWeatheringShader } from './shaders.js';
+import { applyPomWeatheringShader, createGothicWindowMaterial } from '../../ultra/materials.js';
+import { createBeveledBox } from '../../ultra/csmHelper.js';
 
 /**
  * Collects architectural geometry per material bucket, assigns uniform
@@ -67,7 +69,7 @@ class GeometryBatcher {
   }
 }
 
-function createGablePrismGeometry(width, height, length) {
+function createGablePrismGeometry(width, height, length, beveled = false) {
   const shape = new THREE.Shape();
   shape.moveTo(-width * 0.5, 0);
   shape.lineTo(width * 0.5, 0);
@@ -76,14 +78,17 @@ function createGablePrismGeometry(width, height, length) {
 
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: length,
-    bevelEnabled: false,
+    bevelEnabled: beveled,
+    bevelThickness: beveled ? 0.09 : 0,
+    bevelSize: beveled ? 0.08 : 0,
+    bevelSegments: beveled ? 1 : 1,
     steps: 1,
   });
   geo.translate(0, 0, -length * 0.5);
   return geo;
 }
 
-function createViaductWallGeometry(length, height, thickness, archCount = 7) {
+function createViaductWallGeometry(length, height, thickness, archCount = 7, beveled = false) {
   const halfL = length * 0.5;
   const shape = new THREE.Shape();
   shape.moveTo(-halfL, 0);
@@ -110,8 +115,11 @@ function createViaductWallGeometry(length, height, thickness, archCount = 7) {
 
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: thickness,
-    bevelEnabled: false,
-    curveSegments: 10,
+    bevelEnabled: beveled,
+    bevelThickness: beveled ? 0.08 : 0,
+    bevelSize: beveled ? 0.07 : 0,
+    bevelSegments: 1,
+    curveSegments: beveled ? 14 : 10,
   });
   geo.translate(0, 0, -thickness * 0.5);
   return geo;
@@ -172,38 +180,52 @@ function createClockFaceTexture() {
   return tex;
 }
 
-export function buildHogwartsCastle({ textures, sampleHeight }) {
+export function buildHogwartsCastle({ textures, sampleHeight, tier }) {
+  const isUltra = tier?.id === 'pcUltra';
   const group = new THREE.Group();
   const b = new GeometryBatcher();
+  const box = (w, h, d, bevel = 0.08) => (isUltra ? createBeveledBox(w, h, d, bevel, 1) : new THREE.BoxGeometry(w, h, d));
+  const gable = (w, h, l) => createGablePrismGeometry(w, h, l, isUltra);
+  const segs = isUltra ? 32 : 24;
 
   const stoneMat = new THREE.MeshStandardMaterial({
     map: textures.stoneAlbedo,
     normalMap: textures.stoneNormal,
-    normalScale: new THREE.Vector2(1.35, 1.35),
+    normalScale: new THREE.Vector2(isUltra ? 1.6 : 1.35, isUltra ? 1.6 : 1.35),
     roughnessMap: textures.stoneRoughness,
     roughness: 0.9,
     metalness: 0.03,
   });
-  applyStoneWeatheringShader(stoneMat, { baseMossY: 26.5, mossAmount: 0.55 });
+  if (isUltra && textures.stoneHeight) {
+    applyPomWeatheringShader(stoneMat, textures.stoneHeight, { pomScale: 0.038, pomSteps: 8, baseMossY: 26.5, mossAmount: 0.55 });
+  } else {
+    applyStoneWeatheringShader(stoneMat, { baseMossY: 26.5, mossAmount: 0.55 });
+  }
 
   const slateMat = new THREE.MeshStandardMaterial({
     map: textures.slateAlbedo,
     normalMap: textures.slateNormal,
-    normalScale: new THREE.Vector2(1.15, 1.15),
+    normalScale: new THREE.Vector2(isUltra ? 1.45 : 1.15, isUltra ? 1.45 : 1.15),
     roughnessMap: textures.slateRoughness,
-    roughness: 0.62,
-    metalness: 0.1,
+    roughness: isUltra ? 0.72 : 0.62,
+    metalness: 0.07,
   });
-  applyStoneWeatheringShader(slateMat, { baseMossY: 22.0, mossAmount: 0.22 });
+  if (isUltra && textures.slateHeight) {
+    applyPomWeatheringShader(slateMat, textures.slateHeight, { pomScale: 0.03, pomSteps: 6, baseMossY: 22.0, mossAmount: 0.22 });
+  } else {
+    applyStoneWeatheringShader(slateMat, { baseMossY: 22.0, mossAmount: 0.22 });
+  }
 
-  const windowMat = new THREE.MeshStandardMaterial({
-    map: textures.windowAlbedo,
-    emissiveMap: textures.windowEmissive,
-    emissive: new THREE.Color('#ffba59'),
-    emissiveIntensity: 0.0,
-    roughness: 0.14,
-    metalness: 0.5,
-  });
+  const windowMat = isUltra
+    ? createGothicWindowMaterial({ emissiveIntensity: 0.45 })
+    : new THREE.MeshStandardMaterial({
+        map: textures.windowAlbedo,
+        emissiveMap: textures.windowEmissive,
+        emissive: new THREE.Color('#ffba59'),
+        emissiveIntensity: 0.0,
+        roughness: 0.14,
+        metalness: 0.5,
+      });
 
   const cobbleMat = new THREE.MeshStandardMaterial({
     map: textures.cobbleAlbedo,
@@ -213,7 +235,11 @@ export function buildHogwartsCastle({ textures, sampleHeight }) {
     roughness: 0.88,
     metalness: 0.03,
   });
-  applyStoneWeatheringShader(cobbleMat, { baseMossY: 24.0, mossAmount: 0.35 });
+  if (isUltra && textures.stoneHeight) {
+    applyPomWeatheringShader(cobbleMat, textures.stoneHeight, { pomScale: 0.025, pomSteps: 6, baseMossY: 24.0, mossAmount: 0.35 });
+  } else {
+    applyStoneWeatheringShader(cobbleMat, { baseMossY: 24.0, mossAmount: 0.35 });
+  }
 
   const woodMat = new THREE.MeshStandardMaterial({
     map: textures.barkAlbedo,
@@ -255,24 +281,35 @@ export function buildHogwartsCastle({ textures, sampleHeight }) {
 
   const baseY = 25.0;
 
-  // Stone-framed recessed Gothic lancet window with center vertical mullion & hood arch
+  // Stone-framed recessed Gothic lancet window with center vertical mullion & pointed arch hood
   function addLancetWindow(x, y, z, rotY, width = 1.4, height = 3.6) {
     const dx = Math.sin(rotY);
     const dz = Math.cos(rotY);
-    // Keep window UVs scaled to its own pane (pass -1 to skip world triplanar)
-    b.add('window', new THREE.BoxGeometry(width, height, 0.12), x, y, z, 0, rotY, 0, -1);
-    // Left & right carved stone jambs
+    if (isUltra) {
+      b.add('window', new THREE.PlaneGeometry(width, height), x + dx * 0.04, y, z + dz * 0.04, 0, rotY, 0, -1);
+    } else {
+      b.add('window', new THREE.BoxGeometry(width, height, 0.12), x, y, z, 0, rotY, 0, -1);
+    }
     const rx = Math.cos(rotY) * (width * 0.5 + 0.12);
     const rz = -Math.sin(rotY) * (width * 0.5 + 0.12);
-    b.add('stone', new THREE.BoxGeometry(0.24, height + 0.3, 0.34), x - rx + dx * 0.08, y, z - rz + dz * 0.08, 0, rotY, 0, 3.0);
-    b.add('stone', new THREE.BoxGeometry(0.24, height + 0.3, 0.34), x + rx + dx * 0.08, y, z + rz + dz * 0.08, 0, rotY, 0, 3.0);
-    // Center vertical stone mullion for wide windows
+    b.add('stone', box(0.24, height + 0.3, 0.36, 0.04), x - rx + dx * 0.08, y, z - rz + dz * 0.08, 0, rotY, 0, 3.0);
+    b.add('stone', box(0.24, height + 0.3, 0.36, 0.04), x + rx + dx * 0.08, y, z + rz + dz * 0.08, 0, rotY, 0, 3.0);
     if (width >= 1.3) {
-      b.add('stone', new THREE.BoxGeometry(0.14, height, 0.22), x + dx * 0.07, y, z + dz * 0.07, 0, rotY, 0, 3.0);
+      b.add('stone', box(0.14, height, 0.22, 0.025), x + dx * 0.07, y, z + dz * 0.07, 0, rotY, 0, 3.0);
     }
-    // Sill & gothic hood lintel
-    b.add('stone', new THREE.BoxGeometry(width + 0.6, 0.28, 0.42), x + dx * 0.1, y - height * 0.5 - 0.12, z + dz * 0.1, 0, rotY, 0, 3.0);
-    b.add('stone', new THREE.ConeGeometry((width + 0.55) * 0.65, 0.85, 4), x + dx * 0.08, y + height * 0.5 + 0.4, z + dz * 0.08, 0, rotY + Math.PI / 4, 0, 3.0);
+    if (isUltra && width > 2.4) {
+      const mx = Math.cos(rotY) * (width * 0.25);
+      const mz = -Math.sin(rotY) * (width * 0.25);
+      b.add('stone', box(0.11, height, 0.2, 0.02), x - mx + dx * 0.07, y, z - mz + dz * 0.07, 0, rotY, 0, 3.0);
+      b.add('stone', box(0.11, height, 0.2, 0.02), x + mx + dx * 0.07, y, z + mz + dz * 0.07, 0, rotY, 0, 3.0);
+      b.add('stone', box(width, 0.14, 0.2, 0.02), x + dx * 0.07, y + height * 0.12, z + dz * 0.07, 0, rotY, 0, 3.0);
+    }
+    b.add('stone', box(width + 0.6, 0.28, 0.44, 0.04), x + dx * 0.1, y - height * 0.5 - 0.12, z + dz * 0.1, 0, rotY, 0, 3.0);
+    if (isUltra) {
+      b.add('stone', gable(width + 0.68, Math.min(1.15, width * 0.5), 0.42), x + dx * 0.09, y + height * 0.5 + 0.04, z + dz * 0.09, 0, rotY, 0, 3.0);
+    } else {
+      b.add('stone', new THREE.ConeGeometry((width + 0.55) * 0.65, 0.85, 4), x + dx * 0.08, y + height * 0.5 + 0.4, z + dz * 0.08, 0, rotY + Math.PI / 4, 0, 3.0);
+    }
   }
 
   function addCorbelRings(x, y, z, topRadius, height = 3.2, rings = 4) {
@@ -330,7 +367,7 @@ export function buildHogwartsCastle({ textures, sampleHeight }) {
 
     b.add(
       'stone',
-      new THREE.CylinderGeometry(radius, radius * 1.03, totalH, 24),
+      new THREE.CylinderGeometry(radius, radius * 1.03, totalH, segs),
       x,
       baseElev + height * 0.5 - embed * 0.5,
       z,
@@ -341,15 +378,15 @@ export function buildHogwartsCastle({ textures, sampleHeight }) {
     );
 
     // Cornice & string-course moldings
-    b.add('stone', new THREE.CylinderGeometry(radius * 1.08, radius * 1.02, 1.3, 24), x, baseElev + height - 0.15, z, 0, 0, 0, 4.0);
-    b.add('stone', new THREE.CylinderGeometry(radius * 1.045, radius * 1.015, 0.65, 24), x, baseElev + height * 0.55, z, 0, 0, 0, 4.0);
+    b.add('stone', new THREE.CylinderGeometry(radius * 1.08, radius * 1.02, 1.3, segs), x, baseElev + height - 0.15, z, 0, 0, 0, 4.0);
+    b.add('stone', new THREE.CylinderGeometry(radius * 1.045, radius * 1.015, 0.65, segs), x, baseElev + height * 0.55, z, 0, 0, 0, 4.0);
 
     if (opts.battlements !== false) {
       addCylBattlements(x, baseElev + height + 0.45, z, radius * 1.01, Math.max(10, Math.round(radius * 2.2)));
     }
 
     const coneBaseY = baseElev + height + 0.6;
-    b.add('slate', new THREE.ConeGeometry(radius * 1.13, roofH, 24), x, coneBaseY + roofH * 0.5, z, 0, 0, 0, 3.2);
+    b.add('slate', new THREE.ConeGeometry(radius * 1.13, roofH, segs), x, coneBaseY + roofH * 0.5, z, 0, 0, 0, 3.2);
     addFinial(x, coneBaseY + roofH, z, Math.max(1.8, roofH * 0.14));
 
     if (opts.dormers) {
@@ -379,18 +416,18 @@ export function buildHogwartsCastle({ textures, sampleHeight }) {
     const embed = opts.embed ?? 12;
     const totalH = height + embed;
 
-    b.add('stone', new THREE.BoxGeometry(width, totalH, depth), x, baseElev + height * 0.5 - embed * 0.5, z, 0, 0, 0, 4.5);
+    b.add('stone', box(width, totalH, depth, 0.1), x, baseElev + height * 0.5 - embed * 0.5, z, 0, 0, 0, 4.5);
 
     const hw = width * 0.5;
     const hd = depth * 0.5;
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        b.add('stone', new THREE.BoxGeometry(1.15, totalH + 1.2, 1.15), x + sx * hw, baseElev + height * 0.5 - embed * 0.5 + 0.6, z + sz * hd, 0, 0, 0, 4.0);
-        b.add('stone', new THREE.ConeGeometry(0.75, 2.8, 4), x + sx * hw, baseElev + height + 2.4, z + sz * hd, 0, Math.PI / 4, 0, 3.0);
+        b.add('stone', box(1.15, totalH + 1.2, 1.15, 0.08), x + sx * hw, baseElev + height * 0.5 - embed * 0.5 + 0.6, z + sz * hd, 0, 0, 0, 4.0);
+        b.add('stone', new THREE.ConeGeometry(0.75, 2.8, isUltra ? 8 : 4), x + sx * hw, baseElev + height + 2.4, z + sz * hd, 0, Math.PI / 4, 0, 3.0);
       }
     }
 
-    b.add('stone', new THREE.BoxGeometry(width * 1.07, 1.4, depth * 1.07), x, baseElev + height + 0.3, z, 0, 0, 0, 4.0);
+    b.add('stone', box(width * 1.07, 1.4, depth * 1.07, 0.1), x, baseElev + height + 0.3, z, 0, 0, 0, 4.0);
 
     const r = Math.hypot(width, depth) * 0.55;
     const roofBaseY = baseElev + height + 0.9;
@@ -445,16 +482,16 @@ export function buildHogwartsCastle({ textures, sampleHeight }) {
   const ghH = 15.5;
   const ghL = 29;
 
-  b.add('stone', new THREE.BoxGeometry(ghW, ghH + 16, ghL), ghX, baseY + ghH * 0.5 - 8.0, ghZ, 0, 0, 0, 4.5);
-  b.add('slate', createGablePrismGeometry(ghW + 2.0, 10.5, ghL + 1.2), ghX, baseY + ghH, ghZ, 0, 0, 0, 3.2);
-  b.add('stone', new THREE.BoxGeometry(0.65, 0.85, ghL + 1.0), ghX, baseY + ghH + 10.5, ghZ, 0, 0, 0, 3.0);
+  b.add('stone', box(ghW, ghH + 16, ghL, 0.12), ghX, baseY + ghH * 0.5 - 8.0, ghZ, 0, 0, 0, 4.5);
+  b.add('slate', gable(ghW + 2.0, 10.5, ghL + 1.2), ghX, baseY + ghH, ghZ, 0, 0, 0, 3.2);
+  b.add('stone', box(0.65, 0.85, ghL + 1.0, 0.06), ghX, baseY + ghH + 10.5, ghZ, 0, 0, 0, 3.0);
 
   for (let i = -2; i <= 2; i++) {
     const dz = ghZ + i * 5.4;
     for (const sx of [-1, 1]) {
       const dx = ghX + sx * (ghW * 0.26);
       const dy = baseY + ghH + 4.4;
-      b.add('stone', new THREE.BoxGeometry(1.1, 1.5, 1.4), dx, dy, dz, 0, 0, 0, 2.5);
+      b.add('stone', box(1.1, 1.5, 1.4, 0.05), dx, dy, dz, 0, 0, 0, 2.5);
       b.add('slate', new THREE.ConeGeometry(0.85, 1.2, 4), dx, dy + 1.25, dz, 0, Math.PI / 4, 0, 2.5);
     }
   }
@@ -470,8 +507,8 @@ export function buildHogwartsCastle({ textures, sampleHeight }) {
     const bz = ghZ + i * 4.4;
     for (const sx of [-1, 1]) {
       const bx = ghX + sx * (ghW * 0.5 + 0.75);
-      b.add('stone', new THREE.BoxGeometry(1.6, ghH + 14, 1.4), bx, baseY + ghH * 0.5 - 6.5, bz, 0, 0, 0, 4.2);
-      b.add('stone', new THREE.ConeGeometry(0.92, 3.6, 4), bx, baseY + ghH + 2.2, bz, 0, Math.PI / 4, 0, 3.0);
+      b.add('stone', box(1.6, ghH + 14, 1.4, 0.09), bx, baseY + ghH * 0.5 - 6.5, bz, 0, 0, 0, 4.2);
+      b.add('stone', new THREE.ConeGeometry(0.92, 3.6, isUltra ? 8 : 4), bx, baseY + ghH + 2.2, bz, 0, Math.PI / 4, 0, 3.0);
     }
     if (i < 3) {
       const wz = bz + 2.2;
@@ -533,9 +570,9 @@ export function buildHogwartsCastle({ textures, sampleHeight }) {
   const vLen = vDelta.length();
   const vYaw = Math.atan2(vDelta.z, -vDelta.x);
 
-  const viaductGeo = createViaductWallGeometry(vLen, 26.5, 6.2, 7);
+  const viaductGeo = createViaductWallGeometry(vLen, 26.5, 6.2, 7, isUltra);
   b.add('stone', viaductGeo, vMid.x, -4.0, vMid.z, 0, vYaw, 0, 4.2);
-  b.add('cobble', new THREE.BoxGeometry(vLen, 0.8, 6.6), vMid.x, 22.6, vMid.z, 0, vYaw, 0, 3.2);
+  b.add('cobble', box(vLen, 0.8, 6.6, 0.06), vMid.x, 22.6, vMid.z, 0, vYaw, 0, 3.2);
   for (let p = 0; p < 12; p++) {
     const t = (p + 0.5) / 12;
     const px = THREE.MathUtils.lerp(vStart.x, vEnd.x, t);
@@ -750,6 +787,9 @@ export function buildHogwartsCastle({ textures, sampleHeight }) {
     update(dt, elapsed) {
       ring1.rotation.z += dt * 0.25;
       ring2.rotation.x += dt * 0.18;
+      if (isUltra && windowMat.uniforms) {
+        windowMat.uniforms.uTime.value = elapsed;
+      }
 
       for (const bItem of boats) {
         bItem.mesh.position.y = bItem.baseY + Math.sin(elapsed * 1.6 + bItem.phase) * 0.08;
@@ -781,7 +821,12 @@ export function buildHogwartsCastle({ textures, sampleHeight }) {
       }
     },
     setAtmosphere(cfg) {
-      windowMat.emissiveIntensity = cfg.windowEmissive;
+      if (isUltra && windowMat.uniforms) {
+        windowMat.uniforms.uEmissiveIntensity.value = Math.max(0.45, cfg.windowEmissive);
+        windowMat.uniforms.uSkyTint.value.copy(cfg.hemiSky);
+      } else {
+        windowMat.emissiveIntensity = cfg.windowEmissive;
+      }
       lanternGlowMat.emissiveIntensity = cfg.windowEmissive > 0.1 ? cfg.windowEmissive * 1.35 : 0.45;
       clockMat.emissiveIntensity = cfg.windowEmissive > 0.1 ? 1.5 : 0.12;
       lightScale = cfg.windowEmissive > 0.1 ? 1.0 : 0.0;

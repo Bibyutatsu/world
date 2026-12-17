@@ -5,9 +5,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { resolveTierPreset } from './deviceTier.js';
 import { AerialController } from './aerialController.js';
+import { UltraPostPipeline } from '../ultra/postPipeline.js';
 
 /**
- * Manages WebGLRenderer, adaptive Laptop/Mobile postprocessing pipeline,
+ * Manages WebGLRenderer, adaptive Mobile / Laptop / PC Ultra postprocessing pipeline,
  * dynamic lazy scene loading/disposal, and aerial camera control.
  */
 export class SceneManager {
@@ -45,8 +46,10 @@ export class SceneManager {
 
     this.composer = null;
     this.bloomPass = null;
+    this.ultraPost = new UltraPostPipeline(this.renderer, this.scene, this.camera);
     this.activeSceneModule = null;
     this.activeSceneId = null;
+    this.activeEntry = null;
 
     this.timer = new THREE.Timer();
     this.timer.connect(document);
@@ -68,6 +71,25 @@ export class SceneManager {
       this.composer = null;
       this.bloomPass = null;
     }
+    this.ultraPost.dispose();
+
+    if (this.tier.postProcessing === 'ultra') {
+      const sunLight = this.activeSceneModule?.getGodrayLight?.() ?? null;
+      const aoRadius = this.activeSceneModule?.aoRadius ?? 1.5;
+      const isDiorama = aoRadius < 0.8;
+      this.ultraPost.rebuild(sunLight, {
+        n8ao: true,
+        godrays: false, // Avoid screen-wide milky haze from CSM frustums; N8AO + Selective Bloom + AgX + SMAA stays crisp
+        bloom: true,
+        agx: true,
+        aoRadius,
+        aoIntensity: isDiorama ? 2.2 : 2.3,
+      });
+      return;
+    }
+
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.98;
 
     if (!this.tier.postProcessing) {
       return;
@@ -97,6 +119,7 @@ export class SceneManager {
 
   async loadScene(entry) {
     const token = ++this._loadToken;
+    this.activeEntry = entry;
 
     if (this.activeSceneModule) {
       this.activeSceneModule.dispose?.();
@@ -132,6 +155,8 @@ export class SceneManager {
       this.controller.lookAtPoint(instance.initialView.target);
     }
 
+    this._rebuildPostProcessing();
+
     // Pre-compile all shader programs during load to eliminate first-frame stalls
     if (this.renderer.compileAsync) {
       await this.renderer.compileAsync(this.scene, this.camera);
@@ -144,10 +169,11 @@ export class SceneManager {
     });
   }
 
-  setQualityMode(mode) {
+  async setQualityMode(mode) {
     this.qualityMode = mode;
+    const prevTierId = this.tier.id;
     const nextTier = resolveTierPreset(mode);
-    const changed = nextTier.id !== this.tier.id;
+    const changed = nextTier.id !== prevTierId;
     this.tier = nextTier;
 
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.tier.maxDpr));
@@ -155,14 +181,22 @@ export class SceneManager {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
 
     if (changed) {
-      this._rebuildPostProcessing();
-      this.activeSceneModule?.setQuality?.(this.tier);
+      const crossedUltra = prevTierId === 'pcUltra' || nextTier.id === 'pcUltra';
+      if (crossedUltra && this.activeEntry) {
+        await this.loadScene(this.activeEntry);
+      } else {
+        this._rebuildPostProcessing();
+        this.activeSceneModule?.setQuality?.(this.tier);
+      }
     }
   }
 
   setAtmosphere(atmo) {
     this.atmosphere = atmo;
     this.activeSceneModule?.setAtmosphere?.(atmo);
+    if (this.tier.postProcessing === 'ultra') {
+      this._rebuildPostProcessing();
+    }
   }
 
   flyToViewpoint(vp) {
@@ -181,6 +215,8 @@ export class SceneManager {
       this.composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.tier.maxDpr));
       this.composer.setSize(w, h);
     }
+    this.ultraPost.setSize(w, h);
+    this.activeSceneModule?.resize?.(w, h);
   }
 
   _clearSceneGraph() {
@@ -214,7 +250,9 @@ export class SceneManager {
     this.controller.update(dt);
     this.activeSceneModule?.update?.(dt, elapsed, this.camera);
 
-    if (this.composer && this.tier.postProcessing) {
+    if (this.tier.postProcessing === 'ultra') {
+      this.ultraPost.render(dt);
+    } else if (this.composer && this.tier.postProcessing) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -245,6 +283,7 @@ export class SceneManager {
     this.activeSceneModule?.dispose?.();
     this._clearSceneGraph();
     this.composer?.dispose();
+    this.ultraPost.dispose();
     this.controller.dispose();
     this.renderer.dispose();
   }

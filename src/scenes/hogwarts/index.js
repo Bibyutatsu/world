@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { CSM } from 'three/addons/csm/CSM.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import {
   ATMOS_PRESETS,
   loadAtmosphereHDR,
@@ -9,8 +11,9 @@ import { loadHogwartsTerrain } from './terrain.js';
 import { buildHogwartsCastle } from './castle.js';
 import { buildHogwartsGrounds } from './grounds.js';
 import { buildHogwartsCreatures } from './creatures.js';
+import { applyCsmToHierarchy } from '../../ultra/csmHelper.js';
 
-function loadTexture(loader, url, { srgb = false, repeatX = 1, repeatY = 1 } = {}) {
+function loadTexture(loader, url, { srgb = false, repeatX = 1, repeatY = 1, anisotropy = 4 } = {}) {
   return new Promise((resolve, reject) => {
     loader.load(
       url,
@@ -18,7 +21,7 @@ function loadTexture(loader, url, { srgb = false, repeatX = 1, repeatY = 1 } = {
         tex.wrapS = THREE.RepeatWrapping;
         tex.wrapT = THREE.RepeatWrapping;
         tex.repeat.set(repeatX, repeatY);
-        tex.anisotropy = 4;
+        tex.anisotropy = anisotropy;
         if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
         resolve(tex);
       },
@@ -28,7 +31,121 @@ function loadTexture(loader, url, { srgb = false, repeatX = 1, repeatY = 1 } = {
   });
 }
 
-export async function createScene({ scene, renderer, tier, atmosphere }) {
+function createReflectiveLakeMaterial(reflector, atmoCfg) {
+  return new THREE.ShaderMaterial({
+    transparent: false,
+    depthWrite: true,
+    uniforms: {
+      uTime: { value: 0 },
+      uReflectTex: { value: reflector.getRenderTarget().texture },
+      uTextureMatrix: { value: reflector.material.uniforms.textureMatrix.value },
+      uSunDir: { value: atmoCfg.sunDir.clone() },
+      uSunColor: { value: atmoCfg.sunColor.clone() },
+      uSkyZenith: { value: atmoCfg.zenith.clone() },
+      uSkyHorizon: { value: atmoCfg.horizon.clone() },
+      uDeepColor: { value: atmoCfg.waterDeep.clone() },
+      uShallowColor: { value: atmoCfg.waterShallow.clone() },
+      uFogColor: { value: atmoCfg.fogColor.clone() },
+      uFogDensity: { value: atmoCfg.fogDensity },
+      uCastleGlowStrength: { value: atmoCfg.windowEmissive * 0.28 },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aGroundY;
+      uniform float uTime;
+      uniform mat4 uTextureMatrix;
+      varying float vDepth;
+      varying vec3 vWorldPos;
+      varying vec4 vReflectUv;
+
+      void main() {
+        vec3 p = position;
+        float depth = max(0.0, 0.0 - aGroundY);
+        float damp = smoothstep(0.0, 2.2, depth);
+        p.z += (sin(p.x * 0.55 + uTime * 1.25) * 0.055 + cos(p.y * 0.72 - uTime * 0.95) * 0.045) * damp;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vDepth = depth;
+        vReflectUv = uTextureMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform sampler2D uReflectTex;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uSkyZenith;
+      uniform vec3 uSkyHorizon;
+      uniform vec3 uDeepColor;
+      uniform vec3 uShallowColor;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      varying float vDepth;
+      varying vec3 vWorldPos;
+      varying vec4 vReflectUv;
+
+      float hash21(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float vNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash21(i), hash21(i + vec2(1,0)), f.x),
+                   mix(hash21(i + vec2(0,1)), hash21(i + vec2(1,1)), f.x), f.y);
+      }
+
+      void main() {
+        vec2 p = vWorldPos.xz;
+        float n1 = vNoise(p * 0.72 + vec2(uTime * 0.28, -uTime * 0.2));
+        float n2 = vNoise(p * 2.1 - vec2(uTime * 0.36, uTime * 0.25));
+        float n3 = vNoise(p * 6.2 + vec2(uTime * 0.55, uTime * 0.16));
+        float eps = 0.12;
+        float nx = (vNoise((p + vec2(eps, 0.0)) * 0.72 + vec2(uTime * 0.28, -uTime * 0.2)) - n1) * 0.48 +
+                   (vNoise((p + vec2(eps, 0.0)) * 2.1 - vec2(uTime * 0.36, uTime * 0.25)) - n2) * 0.32 +
+                   (vNoise((p + vec2(eps, 0.0)) * 6.2 + vec2(uTime * 0.55, uTime * 0.16)) - n3) * 0.18;
+        float nz = (vNoise((p + vec2(0.0, eps)) * 0.72 + vec2(uTime * 0.28, -uTime * 0.2)) - n1) * 0.48 +
+                   (vNoise((p + vec2(0.0, eps)) * 2.1 - vec2(uTime * 0.36, uTime * 0.25)) - n2) * 0.32 +
+                   (vNoise((p + vec2(0.0, eps)) * 6.2 + vec2(uTime * 0.55, uTime * 0.16)) - n3) * 0.18;
+        vec3 N = normalize(vec3(-nx * 1.45, 1.0, -nz * 1.45));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec4 projUv = vReflectUv;
+        projUv.xy += N.xz * projUv.w * 0.075;
+        vec3 refl = texture2DProj(uReflectTex, projUv).rgb;
+
+        float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 3.8);
+        float beer = 1.0 - exp(-vDepth * 0.58);
+        vec3 bedTint = vec3(0.16, 0.18, 0.15);
+        vec3 waterBody = mix(mix(bedTint, uShallowColor, 0.68), uDeepColor, beer);
+
+        vec3 H = normalize(normalize(uSunDir) + V);
+        float spec = pow(max(dot(N, H), 0.0), 210.0) * 2.2;
+
+        float shoreDist = vDepth;
+        float foamBand = (1.0 - smoothstep(0.02, 0.55, shoreDist)) * (0.45 + 0.55 * n2);
+        float rippleFoam = smoothstep(0.55, 0.8, sin(shoreDist * 9.0 - uTime * 2.2 + n1 * 4.0) * 0.5 + 0.5) *
+                           (1.0 - smoothstep(0.05, 1.35, shoreDist)) * 0.32;
+        float foam = clamp(foamBand + rippleFoam, 0.0, 1.0);
+
+        vec3 col = mix(waterBody, refl, clamp(fresnel * 1.08, 0.16, 0.92)) + uSunColor * spec;
+        col = mix(col, vec3(0.84, 0.89, 0.92), foam * 0.52);
+
+        float dist = length(cameraPosition - vWorldPos);
+        float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+        col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+export async function createScene({ scene, camera, renderer, tier, atmosphere }) {
+  const isUltra = tier?.id === 'pcUltra';
+  const anisotropy = isUltra ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
   const texLoader = new THREE.TextureLoader();
 
   const [
@@ -77,11 +194,39 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
     loadTexture(texLoader, './textures/bark_albedo.jpg', { srgb: true }),
     loadTexture(texLoader, './textures/bark_normal.jpg'),
     loadTexture(texLoader, './textures/bark_roughness.jpg'),
-    loadTexture(texLoader, './textures/pine_tree_card.png', { srgb: true }),
-    loadTexture(texLoader, './textures/grass_tuft.png', { srgb: true }),
-    loadTexture(texLoader, './textures/willow_branch.png', { srgb: true }),
-    loadTexture(texLoader, './textures/dragon_wing.png', { srgb: true }),
+    loadTexture(texLoader, './textures/pine_tree_card.png', { srgb: true, anisotropy }),
+    loadTexture(texLoader, './textures/grass_tuft.png', { srgb: true, anisotropy }),
+    loadTexture(texLoader, './textures/willow_branch.png', { srgb: true, anisotropy }),
+    loadTexture(texLoader, './textures/dragon_wing.png', { srgb: true, anisotropy }),
   ]);
+
+  let stoneHeight = null;
+  let slateHeight = null;
+  let ultraTerrNormal = null;
+  let ultraTerrCavity = null;
+  let pineBranchAlbedo = null;
+  let pineBranchNormal = null;
+  if (isUltra) {
+    [
+      stoneHeight,
+      slateHeight,
+      ultraTerrNormal,
+      ultraTerrCavity,
+      pineBranchAlbedo,
+      pineBranchNormal,
+    ] = await Promise.all([
+      loadTexture(texLoader, './textures/ultra/stone_height.png', { anisotropy }),
+      loadTexture(texLoader, './textures/ultra/slate_height.png', { anisotropy }),
+      loadTexture(texLoader, './data/ultra/hogwarts_terrain_normal.png', { anisotropy }),
+      loadTexture(texLoader, './data/ultra/hogwarts_terrain_cavity.png', { anisotropy }),
+      loadTexture(texLoader, './textures/ultra/pine_branch_albedo.png', { srgb: true, anisotropy }),
+      loadTexture(texLoader, './textures/ultra/pine_branch_normal.png', { anisotropy }),
+    ]);
+    ultraTerrNormal.wrapS = ultraTerrNormal.wrapT = THREE.ClampToEdgeWrapping;
+    ultraTerrCavity.wrapS = ultraTerrCavity.wrapT = THREE.ClampToEdgeWrapping;
+    pineBranchAlbedo.wrapS = pineBranchAlbedo.wrapT = THREE.ClampToEdgeWrapping;
+    pineBranchNormal.wrapS = pineBranchNormal.wrapT = THREE.ClampToEdgeWrapping;
+  }
 
   for (const card of [pineTreeCard, grassTuft, willowBranch, dragonWing]) {
     card.wrapS = THREE.ClampToEdgeWrapping;
@@ -92,9 +237,11 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
     stoneAlbedo,
     stoneNormal,
     stoneRoughness,
+    stoneHeight,
     slateAlbedo,
     slateNormal,
     slateRoughness,
+    slateHeight,
     windowAlbedo,
     windowEmissive,
     cobbleAlbedo,
@@ -103,6 +250,8 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
     terrainAlbedo,
     terrainNormal,
     terrainRoughness,
+    ultraTerrNormal,
+    ultraTerrCavity,
     cliffAlbedo,
     cliffNormal,
     cliffRoughness,
@@ -110,6 +259,8 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
     barkNormal,
     barkRoughness,
     pineTreeCard,
+    pineBranchAlbedo,
+    pineBranchNormal,
     grassTuft,
     willowBranch,
     dragonWing,
@@ -125,7 +276,7 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
   scene.environment = initialHDR.environment;
   scene.environmentIntensity = atmoCfg.envIntensity;
 
-  // 1. Lighting: Single tight DirectionalLight shadow pass (2x faster than dual-cascade SunLight)
+  // 1. Lighting: 3-Cascade CSM on PC Ultra vs Single tight DirectionalLight on Laptop/Mobile
   const hemiLight = new THREE.HemisphereLight(
     atmoCfg.hemiSky,
     atmoCfg.hemiGround,
@@ -133,48 +284,110 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
   );
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(atmoCfg.sunColor, atmoCfg.sunIntensity);
-  sunLight.position.copy(atmoCfg.sunDir).multiplyScalar(220);
-  sunLight.target.position.set(-10, 18, -10);
-  sunLight.castShadow = tier.shadows;
-  sunLight.shadow.mapSize.setScalar(tier.shadowMapSize);
-  sunLight.shadow.camera.left = -165;
-  sunLight.shadow.camera.right = 165;
-  sunLight.shadow.camera.top = 155;
-  sunLight.shadow.camera.bottom = -155;
-  sunLight.shadow.camera.near = 40;
-  sunLight.shadow.camera.far = 420;
-  sunLight.shadow.bias = -0.0004;
-  sunLight.shadow.normalBias = 0.03;
-  sunLight.shadow.camera.updateProjectionMatrix();
-  scene.add(sunLight.target, sunLight);
+  let csm = null;
+  let sunLight = null;
+  if (isUltra) {
+    csm = new CSM({
+      maxFar: 320,
+      cascades: tier.csmCascades || 3,
+      mode: 'practical',
+      parent: scene,
+      shadowMapSize: tier.shadowMapSize,
+      lightDirection: atmoCfg.sunDir.clone().negate().normalize(),
+      lightIntensity: atmoCfg.sunIntensity * 0.85,
+      camera,
+    });
+    csm.fade = true;
+    for (const l of csm.lights) {
+      l.color.copy(atmoCfg.sunColor);
+      l.shadow.normalBias = 0.028;
+      l.shadow.bias = -0.0002;
+    }
+  } else {
+    sunLight = new THREE.DirectionalLight(atmoCfg.sunColor, atmoCfg.sunIntensity);
+    sunLight.position.copy(atmoCfg.sunDir).multiplyScalar(220);
+    sunLight.target.position.set(-10, 18, -10);
+    sunLight.castShadow = tier.shadows;
+    sunLight.shadow.mapSize.setScalar(tier.shadowMapSize);
+    sunLight.shadow.camera.left = -165;
+    sunLight.shadow.camera.right = 165;
+    sunLight.shadow.camera.top = 155;
+    sunLight.shadow.camera.bottom = -155;
+    sunLight.shadow.camera.near = 40;
+    sunLight.shadow.camera.far = 420;
+    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.normalBias = 0.03;
+    sunLight.shadow.camera.updateProjectionMatrix();
+    scene.add(sunLight.target, sunLight);
+  }
 
-  // 2. Terrain Heightmap + Triplanar Cliffs + Sculpted cliff_outcrop.glb
-  const terrain = await loadHogwartsTerrain(textures);
+  // 2. Terrain Heightmap + Triplanar Cliffs + Fractured Granite / cliff_outcrop
+  const terrain = await loadHogwartsTerrain(textures, tier);
   scene.add(terrain.mesh);
 
-  // 3. Depth-Aware Black Lake Water Plane
-  const waterSegs = 120;
-  const waterGeo = new THREE.PlaneGeometry(740, 740, waterSegs, waterSegs);
-  waterGeo.rotateX(-Math.PI / 2);
-  const wPos = waterGeo.attributes.position;
-  const groundYAttr = new Float32Array(wPos.count);
-  for (let i = 0; i < wPos.count; i++) {
-    groundYAttr[i] = terrain.sampleHeight(wPos.getX(i), wPos.getZ(i));
-  }
-  waterGeo.setAttribute('aGroundY', new THREE.BufferAttribute(groundYAttr, 1));
+  // 3. Depth-Aware Black Lake Water Plane (Planar Reflector on PC Ultra)
+  const waterSegs = isUltra ? 140 : 120;
+  let waterGeo;
+  let reflector = null;
+  let waterMat;
+  let waterMesh;
 
-  let waterMat = createWaterMaterial(tier.waterQuality, atmoKey);
-  const waterMesh = new THREE.Mesh(waterGeo, waterMat);
-  waterMesh.position.y = terrain.meta.waterLevel;
-  waterMesh.matrixAutoUpdate = false;
-  waterMesh.updateMatrix();
-  scene.add(waterMesh);
+  if (isUltra) {
+    waterGeo = new THREE.PlaneGeometry(740, 740, waterSegs, waterSegs);
+    const wPos = waterGeo.attributes.position;
+    const groundYAttr = new Float32Array(wPos.count);
+    for (let i = 0; i < wPos.count; i++) {
+      // Local XY rotated -90 deg X maps (lx, ly, 0) -> (lx, 0, -ly)
+      groundYAttr[i] = terrain.sampleHeight(wPos.getX(i), -wPos.getY(i));
+    }
+    waterGeo.setAttribute('aGroundY', new THREE.BufferAttribute(groundYAttr, 1));
+
+    reflector = new Reflector(new THREE.PlaneGeometry(740, 740), {
+      clipBias: 0.003,
+      textureWidth: Math.floor(window.innerWidth * 0.5),
+      textureHeight: Math.floor(window.innerHeight * 0.5),
+      color: 0xffffff,
+    });
+    reflector.rotation.x = -Math.PI / 2;
+    reflector.position.y = terrain.meta.waterLevel;
+    reflector.updateMatrixWorld(true);
+
+    waterMat = createReflectiveLakeMaterial(reflector, atmoCfg);
+    waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.rotation.x = -Math.PI / 2;
+    waterMesh.position.y = terrain.meta.waterLevel;
+    waterMesh.matrixAutoUpdate = false;
+    waterMesh.updateMatrix();
+    waterMesh.onBeforeRender = (rend, scn, cam) => {
+      if (!reflector) return;
+      waterMesh.visible = false;
+      reflector.onBeforeRender(rend, scn, cam);
+      waterMesh.visible = true;
+    };
+    scene.add(waterMesh);
+  } else {
+    waterGeo = new THREE.PlaneGeometry(740, 740, waterSegs, waterSegs);
+    waterGeo.rotateX(-Math.PI / 2);
+    const wPos = waterGeo.attributes.position;
+    const groundYAttr = new Float32Array(wPos.count);
+    for (let i = 0; i < wPos.count; i++) {
+      groundYAttr[i] = terrain.sampleHeight(wPos.getX(i), wPos.getZ(i));
+    }
+    waterGeo.setAttribute('aGroundY', new THREE.BufferAttribute(groundYAttr, 1));
+
+    waterMat = createWaterMaterial(tier.waterQuality, atmoKey);
+    waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.position.y = terrain.meta.waterLevel;
+    waterMesh.matrixAutoUpdate = false;
+    waterMesh.updateMatrix();
+    scene.add(waterMesh);
+  }
 
   // 4. Hogwarts Castle, High-Density Grounds & Forward-Facing Creatures
   const castle = buildHogwartsCastle({
     textures,
     sampleHeight: terrain.sampleHeight,
+    tier,
   });
   castle.setAtmosphere(atmoCfg);
   scene.add(castle.group);
@@ -194,6 +407,13 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
     treePositions: grounds.treePositions,
   });
   scene.add(creatures.group);
+
+  if (csm) {
+    applyCsmToHierarchy(csm, terrain.mesh);
+    applyCsmToHierarchy(csm, castle.group);
+    applyCsmToHierarchy(csm, grounds.group);
+    applyCsmToHierarchy(csm, creatures.group);
+  }
 
   // 5. Protective Perimeter Boundary Ward Cylinder
   const boundaryRadius = 245;
@@ -285,9 +505,17 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
     hemiLight.groundColor.copy(cfg.hemiGround);
     hemiLight.intensity = cfg.hemiIntensity;
 
-    sunLight.color.copy(cfg.sunColor);
-    sunLight.intensity = cfg.sunIntensity;
-    sunLight.position.copy(cfg.sunDir).multiplyScalar(220);
+    if (csm) {
+      csm.lightDirection.copy(cfg.sunDir).negate().normalize();
+      for (const l of csm.lights) {
+        l.color.copy(cfg.sunColor);
+        l.intensity = cfg.sunIntensity * 0.85;
+      }
+    } else if (sunLight) {
+      sunLight.color.copy(cfg.sunColor);
+      sunLight.intensity = cfg.sunIntensity;
+      sunLight.position.copy(cfg.sunDir).multiplyScalar(220);
+    }
 
     waterMat.uniforms.uSunDir.value.copy(cfg.sunDir);
     waterMat.uniforms.uSunColor.value.copy(cfg.sunColor);
@@ -313,6 +541,11 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
   return {
     initialView: viewpoints[0],
     viewpoints,
+    aoRadius: 1.5,
+    getGodrayLight() {
+      if (csm && csm.lights.length > 0) return csm.lights[csm.lights.length - 1];
+      return sunLight;
+    },
     bounds: {
       centerX: 0,
       centerZ: 0,
@@ -323,12 +556,20 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
       sampleGroundHeight: terrain.sampleHeight,
     },
     setQuality(nextTier) {
-      sunLight.castShadow = nextTier.shadows;
-      const nextWater = createWaterMaterial(nextTier.waterQuality, currentAtmo);
-      waterMat.dispose();
-      waterMat = nextWater;
-      waterMesh.material = waterMat;
+      if (sunLight) sunLight.castShadow = nextTier.shadows;
+      if (!isUltra) {
+        const nextWater = createWaterMaterial(nextTier.waterQuality, currentAtmo);
+        waterMat.dispose();
+        waterMat = nextWater;
+        waterMesh.material = waterMat;
+      }
       grounds.setQuality(nextTier);
+    },
+    resize(w, h) {
+      if (reflector) {
+        reflector.getRenderTarget().setSize(Math.floor(w * 0.5), Math.floor(h * 0.5));
+      }
+      csm?.updateFrustums();
     },
     setAtmosphere(nextKey) {
       applyAtmosphere(nextKey);
@@ -341,10 +582,24 @@ export async function createScene({ scene, renderer, tier, atmosphere }) {
       const prox = THREE.MathUtils.clamp((distXZ - boundaryRadius * 0.88) / (boundaryRadius * 0.12), 0, 1);
       wardMat.uniforms.uProximity.value = prox;
 
+      csm?.update();
       castle.update(dt, elapsed);
       grounds.update(dt, elapsed);
       creatures.update(dt, elapsed);
     },
-    dispose() {},
+    dispose() {
+      if (reflector) {
+        reflector.dispose();
+        reflector = null;
+      }
+      if (csm) {
+        csm.dispose();
+        for (const l of csm.lights) {
+          if (l.target) scene.remove(l.target);
+          scene.remove(l);
+        }
+        csm = null;
+      }
+    },
   };
 }

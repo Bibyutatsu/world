@@ -104,8 +104,8 @@ sceneSelect.addEventListener('change', (e) => {
   selectSceneById(e.target.value);
 });
 
-qualitySelect.addEventListener('change', (e) => {
-  manager.setQualityMode(e.target.value);
+qualitySelect.addEventListener('change', async (e) => {
+  await manager.setQualityMode(e.target.value);
   const currentEntry = SCENE_REGISTRY.find((s) => s.id === manager.activeSceneId);
   if (currentEntry) {
     sceneBadge.textContent = `${currentEntry.badge} · ${manager.tier.label}`;

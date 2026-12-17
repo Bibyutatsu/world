@@ -4,6 +4,21 @@
  */
 
 export const TIER_PRESETS = {
+  pcUltra: {
+    id: 'pcUltra',
+    label: 'PC Ultra',
+    maxDpr: 1.75,
+    shadows: true,
+    shadowMapSize: 2048,
+    csmCascades: 3,
+    postProcessing: 'ultra',
+    waterQuality: 'cinematic',
+    forestCount: 3600,
+    grassCount: 14000,
+    mistLayers: 14,
+    starCount: 2200,
+    antialias: true,
+  },
   laptop: {
     id: 'laptop',
     label: 'Laptop Ultra',

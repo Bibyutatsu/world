@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>World — Ultra Fidelity Component Lab</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230c1732' stroke='%23f3c26b' stroke-width='4'/%3E%3Cpath d='M32 10 L40 34 L32 54 L24 34 Z' fill='%23f3c26b'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/scratch/scratch.css" />
+  </head>
+  <body>
+    <div id="canvas-root"></div>
+
+    <header class="lab-top glass">
+      <div class="lab-row">
+        <span class="lab-title">Ultra Component Lab</span>
+        <label class="lab-label" for="comp-select">Component</label>
+        <select id="comp-select" class="lab-select">
+          <option value="castle-masonry">1. Castle Masonry, Bevels &amp; Gothic Windows</option>
+          <option value="cliff-terrain">2. Fractured Granite Cliffs &amp; Eroded Terrain</option>
+          <option value="foliage-forest">3. 3D Scots Pines &amp; Instanced Grass</option>
+          <option value="black-lake-water">4. Reflective Lake Water &amp; Shoreline</option>
+        </select>
+
+        <div class="segmented" id="mode-group" aria-label="Render Mode">
+          <button type="button" class="seg-btn" data-mode="legacy">Current (Legacy)</button>
+          <button type="button" class="seg-btn active" data-mode="ultra">PC Ultra</button>
+        </div>
+
+        <div class="segmented" id="atmo-group" aria-label="Atmosphere">
+          <button type="button" class="seg-btn active" data-atmo="sunny">Sunny</button>
+          <button type="button" class="seg-btn" data-atmo="dusk">Dusk</button>
+          <button type="button" class="seg-btn" data-atmo="night">Night</button>
+          <button type="button" class="seg-btn" data-atmo="mist">Mist</button>
+        </div>
+      </div>
+
+      <div class="lab-row lab-toggles">
+        <label class="chk"><input type="checkbox" id="chk-csm" checked /> CSM Shadows</label>
+        <label class="chk"><input type="checkbox" id="chk-n8ao" checked /> N8AO</label>
+        <label class="chk"><input type="checkbox" id="chk-godrays" checked /> Godrays</label>
+        <label class="chk"><input type="checkbox" id="chk-bloom" checked /> Selective Bloom</label>
+        <label class="chk"><input type="checkbox" id="chk-agx" checked /> AgX ToneMap</label>
+        <label class="chk"><input type="checkbox" id="chk-wire" /> Wireframe</label>
+        <span id="lab-stats" class="lab-stats">-- FPS · -- dc · -- tris</span>
+      </div>
+    </header>
+
+    <footer class="lab-bottom glass">
+      <div id="comp-notes" class="lab-notes">Loading component…</div>
+      <div class="lab-controls">Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · Key R: Reset Cam</div>
+    </footer>
+
+    <script type="module" src="/src/scratch/main.js"></script>
+  </body>
+</html>
